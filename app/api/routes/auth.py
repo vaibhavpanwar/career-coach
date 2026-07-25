@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.deps import get_current_user
 from app.auth.jwt import create_access_token
 from app.auth.password import hash_password, verify_password
 from app.database.session import get_db
@@ -33,3 +34,8 @@ def login(data: AuthRequest, db: Session = Depends(get_db)):
     ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     return TokenResponse(access_token=create_access_token(str(user.id)))
+
+
+@router.get("/me")
+def me(current_user=Depends(get_current_user)):
+    return {"id": current_user.id, "email": current_user.email}
