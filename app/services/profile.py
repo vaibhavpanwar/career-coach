@@ -23,41 +23,34 @@ def create_profile(user_id: int, data: ProfileRequest, db: Session):
         user_id=user_id,
     )
 
-    try:
-        db.add(profile)
-        db.commit()
-        db.refresh(profile)
-        return ProfileResponse(
-            id=profile.id,
-            full_name=profile.full_name,
-            experience_years=profile.experience_years,
-            current_role=profile.current_role,
-            preferred_roles=profile.preferred_roles,
-            preferred_locations=profile.preferred_locations,
-            salary_expectation=profile.salary_expectation,
-            user_id=profile.user_id,
-        )
-    except TypeError:
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR)
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return ProfileResponse(
+        id=profile.id,
+        full_name=profile.full_name,
+        experience_years=profile.experience_years,
+        current_role=profile.current_role,
+        preferred_roles=profile.preferred_roles,
+        preferred_locations=profile.preferred_locations,
+        salary_expectation=profile.salary_expectation,
+        user_id=profile.user_id,
+    )
 
 
 def get_profile(user_id: int, db: Session):
-    try:
-        profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
 
-        if not profile:
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND, detail="Profile not created yet"
-            )
-        return ProfileResponse(
-            id=profile.id,
-            full_name=profile.full_name,
-            experience_years=profile.experience_years,
-            current_role=profile.current_role,
-            preferred_roles=profile.preferred_roles,
-            preferred_locations=profile.preferred_locations,
-            salary_expectation=profile.salary_expectation,
-            user_id=profile.user_id,
-        )
-    except TypeError:
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR)
+    profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
+
+    if not profile:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Profile not created yet")
+    return ProfileResponse(
+        id=profile.id,
+        full_name=profile.full_name,
+        experience_years=profile.experience_years,
+        current_role=profile.current_role,
+        preferred_roles=profile.preferred_roles,
+        preferred_locations=profile.preferred_locations,
+        salary_expectation=profile.salary_expectation,
+        user_id=profile.user_id,
+    )
