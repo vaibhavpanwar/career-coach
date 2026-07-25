@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.jwt import create_access_token
-from app.auth.password import hash_password
+from app.auth.password import hash_password, verify_password
 from app.database.session import get_db
 from app.models.user import User
 from app.schemas.auth import AuthRequest, TokenResponse
@@ -22,4 +22,14 @@ def register(data: AuthRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
+    return TokenResponse(access_token=create_access_token(str(user.id)))
+
+
+@router.post("/login")
+def login(data: AuthRequest, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == data.email))
+    if not user or not verify_password(
+        hashed=user.hashed_password, plain=data.password
+    ):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     return TokenResponse(access_token=create_access_token(str(user.id)))
