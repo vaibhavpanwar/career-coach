@@ -14,4 +14,4 @@ dependencies = [
 ]
 
 [tool.ruff.lint]
-ignore = ["B008"]
+ignore = ["B008","I001"]

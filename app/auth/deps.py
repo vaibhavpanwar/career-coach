@@ -6,14 +6,15 @@ from sqlalchemy.orm import Session
 from app.auth.jwt import decode_access_token
 from app.database.session import get_db
 from app.models import User
+from app.schemas.auth import UserResponse
 
-bearer_scheme = HTTPBearer()  # ye callable/dependency hai
+bearer_scheme = HTTPBearer()
 
 
 def get_current_user(
     creds: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: Session = Depends(get_db),
-) -> User:
+) -> UserResponse:
     token = creds.credentials
     try:
         payload = decode_access_token(token)
@@ -27,4 +28,4 @@ def get_current_user(
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
-    return user
+    return UserResponse(email=user.email, id=user.id)
