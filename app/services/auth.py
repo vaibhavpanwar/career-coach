@@ -1,6 +1,7 @@
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.auth.jwt import create_access_token
 from app.auth.password import hash_password, verify_password
 from app.models import User
