@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     debug: bool = True
     jwt_secret_key: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
-    jwt_access_token_expire_minutes: int = 30
+    jwt_access_token_expire_minutes: int = 43200
     database_url: str = (
         "postgresql+psycopg://postgres:postgres@localhost:5432/career_coach"
     )
