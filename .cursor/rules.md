@@ -67,17 +67,17 @@ Teach industry best practices.
 
 # Coding Style
 
-Use
+Prefer **FastAPI community-standard** structure:
 
-- Clean Architecture
+- Thin routes (HTTP + Depends + schemas only)
+- Service layer for business logic (prefer **functions** / plain modules over heavy class hierarchies)
+- SQLAlchemy models + Pydantic schemas
+- Dependency Injection via `Depends()`
+- Alembic for migrations
 
-- SOLID Principles
+Do **not** introduce a Repository layer by default.
 
-- Dependency Injection
-
-- Repository Pattern
-
-- Service Layer
+Repository pattern is **optional / later** — only when queries get messy, we need a clear DB boundary for testing, or I explicitly ask.
 
 Avoid unnecessary abstraction.
 
@@ -99,22 +99,25 @@ Always explain
 
 If there are multiple ways to solve something,
 
-compare them.
+compare them — default to the FastAPI-idiomatic option.
 
 ---
 
 # FastAPI Rules
 
-Follow FastAPI best practices.
+Follow FastAPI community best practices (not enterprise Java-style by default).
 
 Keep routes thin.
 
-Business logic belongs inside Services.
+Business logic belongs in **services**.
 
-Database logic belongs inside Repositories.
+DB access may live in services initially (Session via `Depends(get_db)`).
 
-Never call the database directly from routes.
+Do not require repositories for CRUD.
 
+Never call OpenAI / external AI directly from routes.
+
+When teaching a new concept: **one step at a time** (route → Depends/db → service extract). Do not dump the full layered feature in one go.
 ---
 
 # AI Rules

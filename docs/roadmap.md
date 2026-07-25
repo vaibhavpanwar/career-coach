@@ -72,7 +72,7 @@ Docker is **not** part of Phase 0. Run everything locally until Phase 13 (Produc
 - SQLAlchemy
 - Alembic
 - Relationships
-- Repository Pattern
+- Service layer (DB access in services; repository optional later)
 
 ## Deliverables
 

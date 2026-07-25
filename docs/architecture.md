@@ -140,9 +140,9 @@ app/
 
     schemas/
 
-    repositories/
-
     services/
+
+    # repositories/   # optional later — not required by default
 
     ai/
 
@@ -196,15 +196,19 @@ Mentor Service
 
 ---
 
-Repository Layer
+Repository Layer (optional)
 
-Only talks to database.
+Not required for FastAPI community-style apps.
 
-No AI.
+Default: services use SQLAlchemy `Session` directly via `Depends(get_db)`.
 
-No business logic.
+Add repositories later only if:
 
-No HTTP.
+- query logic becomes large/duplicated
+- you want a harder boundary for tests
+- you explicitly choose DDD-style layering
+
+When used, repositories only talk to the database — no AI, no business rules, no HTTP.
 
 ---
 
@@ -810,7 +814,9 @@ Keep prompts centralized.
 
 Never duplicate prompts.
 
-Repositories never call LLMs.
+Services own business rules and (by default) DB access.
+
+DB/query helpers never call LLMs.
 
 Workers never expose APIs.
 

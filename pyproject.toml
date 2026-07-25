@@ -12,3 +12,6 @@ dependencies = [
     "pyjwt>=2.13.0",
     "sqlalchemy>=2.0.51",
 ]
+
+[tool.ruff.lint]
+ignore = ["B008"]

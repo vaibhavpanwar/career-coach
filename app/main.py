@@ -1,15 +1,20 @@
 import logging
 
-logger = logging.getLogger(__name__)
-
 from fastapi import FastAPI
 
+from app.api.routes.auth import router as auth_router
 from app.core.config import settings
 from app.core.logging import setup_logging
+
+logger = logging.getLogger(__name__)
 
 setup_logging()
 
 app = FastAPI(title=settings.app_name)
+
+app.include_router(
+    auth_router,
+)
 
 
 @app.get("/health")
