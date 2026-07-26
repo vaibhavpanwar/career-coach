@@ -34,3 +34,13 @@ def update_resume(
     db: Session = Depends(get_db),
 ) -> ResumeResponse:
     return update_resume_service(user_id=user.id, data=data, db=db)
+
+
+# {
+#     "user_id": 1,
+#     "secure_url": "https://res.cloudinary.com/deadpool8745/raw/upload/v1785073140/career-coach/resumes/stream_mf5vbw",
+#     "public_id": "career-coach/resumes/stream_mf5vbw",
+#     "bytes": 117622,
+#     "original_filename": "VaibhavPanwarFrontend2026 (1) (1) (1).pdf",
+#     "content_type": "application/pdf"
+# }

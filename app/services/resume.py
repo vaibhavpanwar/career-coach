@@ -14,6 +14,8 @@ def _to_response(resume: Resume) -> ResumeResponse:
         file_size=resume.file_size,
         extracted_text=resume.extracted_text,
         created_at=resume.created_at,
+        id=resume.id,
+        user_id=resume.user_id,
     )
 
 
@@ -47,6 +49,7 @@ def create_resume(user_id: int, data: ResumeRequest, db: Session):
         content_type=data.content_type,
         file_size=data.file_size,
         extracted_text=data.extracted_text,
+        user_id=user_id,
     )
 
     db.add(resume)

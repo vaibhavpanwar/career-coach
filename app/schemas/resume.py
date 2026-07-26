@@ -6,7 +6,7 @@ class ResumeUpdateRequest(BaseModel):
     storage_path: str | None = None
     content_type: str | None = None
     file_size: int | None = None
-    extracted_text: list[str] | None = None
+    extracted_text: str | None = None
 
 
 class ResumeRequest(BaseModel):
@@ -14,7 +14,7 @@ class ResumeRequest(BaseModel):
     storage_path: str
     content_type: str
     file_size: int
-    extracted_text: list[str]
+    extracted_text: str
 
 
 class ResumeResponse(ResumeRequest):
