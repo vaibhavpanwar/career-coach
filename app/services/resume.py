@@ -34,7 +34,7 @@ def create_resume(user_id: int, file: UploadFile, db: Session):
     content_type = (file.content_type or "").lower()
     filename = file.filename or f"{user_id}_resume.pdf"
 
-    if content_type not in {"application/pdf"} or not filename.endswith(".pdf"):
+    if content_type not in {"application/pdf"} or not filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only PDF resumes are allowed",
