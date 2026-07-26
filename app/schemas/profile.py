@@ -1,6 +1,15 @@
 from pydantic import BaseModel
 
 
+class ProfileUpdateRequest(BaseModel):
+    full_name: str | None = None
+    experience_years: int | None = None
+    current_role: str | None = None
+    preferred_roles: list[str] | None = None
+    preferred_locations: list[str] | None = None
+    salary_expectation: int | None = None
+
+
 class ProfileRequest(BaseModel):
     full_name: str
     experience_years: int
