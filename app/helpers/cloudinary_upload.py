@@ -1,6 +1,6 @@
 import cloudinary
 import cloudinary.uploader
-from fastapi import HTTPException, UploadFile, status
+from fastapi import HTTPException, status
 
 from app.core.config import settings
 
@@ -11,34 +11,37 @@ cloudinary.config(
     secure=True,
 )
 
-ALLOWED_CONTENT_TYPES = {"application/pdf"}
 
-
-def upload_resume_pdf(
-    file: UploadFile,
+def upload_resume_pdf_bytes(
+    data: bytes,
+    filename: str,
     *,
     folder: str = "career-coach/resumes",
 ) -> dict:
-    """Upload a PDF resume to Cloudinary. Returns meta for DB storage."""
-    filename = (file.filename or "").lower()
-    if file.content_type not in ALLOWED_CONTENT_TYPES or not filename.endswith(".pdf"):
+    if not filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only PDF resumes are allowed",
         )
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Empty file",
+        )
 
     result = cloudinary.uploader.upload(
-        file.file,
+        data,
         resource_type="raw",
         folder=folder,
+        filename_override=filename,
         use_filename=True,
         unique_filename=True,
     )
 
     return {
-        "secure_url": result["secure_url"],
+        "storage_path": result["secure_url"],
         "public_id": result["public_id"],
-        "bytes": result.get("bytes"),
-        "original_filename": file.filename,
-        "content_type": file.content_type or "application/pdf",
+        "file_size": result.get("bytes") or len(data),
+        "filename": filename,
+        "content_type": "application/pdf",
     }

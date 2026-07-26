@@ -1,9 +1,11 @@
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.helpers.cloudinary_upload import upload_resume_pdf_bytes
+from app.helpers.pdf import extract_pdf_text_from_bytes
 from app.models import Resume
-from app.schemas.resume import ResumeRequest, ResumeResponse, ResumeUpdateRequest
+from app.schemas.resume import ResumeResponse, ResumeUpdateRequest
 
 
 def _to_response(resume: Resume) -> ResumeResponse:
@@ -19,36 +21,41 @@ def _to_response(resume: Resume) -> ResumeResponse:
     )
 
 
-def update_resume(
-    user_id: int, data: ResumeUpdateRequest, db: Session
-) -> ResumeResponse:
-    resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
-    if not resume:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            detail="Resume not created yet",
-        )
-    for field, value in data.model_dump(exclude_unset=True).items():
-        setattr(resume, field, value)
+def get_resume(user_id: int, db: Session):
 
-    db.commit()
-    db.refresh(resume)
+    resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
+
+    if not resume:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Resume not created yet")
     return _to_response(resume)
 
 
-def create_resume(user_id: int, data: ResumeRequest, db: Session):
+def create_resume(user_id: int, file: UploadFile, db: Session):
+    content_type = (file.content_type or "").lower()
+    filename = file.filename or f"{user_id}_resume.pdf"
+
+    if content_type not in {"application/pdf"} or not filename.endswith(".pdf"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only PDF resumes are allowed",
+        )
+
     exists = db.scalar(select(Resume).where(Resume.user_id == user_id))
     if exists:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             detail="Resume already exists for user, try updating",
         )
+    data = file.file.read()
+
+    extracted_text = extract_pdf_text_from_bytes(data)
+    uploaded_file = upload_resume_pdf_bytes(data, filename)
     resume = Resume(
-        original_filename=data.original_filename,
-        storage_path=data.storage_path,
-        content_type=data.content_type,
-        file_size=data.file_size,
-        extracted_text=data.extracted_text,
+        original_filename=filename,
+        storage_path=uploaded_file["storage_path"],
+        content_type=uploaded_file["content_type"],
+        file_size=uploaded_file["file_size"],
+        extracted_text=extracted_text or None,
         user_id=user_id,
     )
 
@@ -58,10 +65,21 @@ def create_resume(user_id: int, data: ResumeRequest, db: Session):
     return _to_response(resume)
 
 
-def get_resume(user_id: int, db: Session):
-
+def update_resume(
+    user_id: int, data: ResumeUpdateRequest, db: Session
+) -> ResumeResponse:
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
-
     if not resume:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Resume not created yet")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            detail="Resume not created yet",
+        )
+    payload = data.model_dump(exclude_unset=True)
+    if "storage_path" in payload and payload["storage_path"] is not None:
+        payload["storage_path"] = str(payload["storage_path"])
+    for field, value in payload.items():
+        setattr(resume, field, value)
+
+    db.commit()
+    db.refresh(resume)
     return _to_response(resume)
