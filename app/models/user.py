@@ -8,6 +8,7 @@ from app.database.session import Base
 
 if TYPE_CHECKING:
     from app.models.profile import Profile
+    from app.models.resume import Resume
 
 
 class User(Base):
@@ -21,6 +22,10 @@ class User(Base):
         server_default=func.now(),
     )
     profile: Mapped["Profile | None"] = relationship(
+        back_populates="user",
+        uselist=False,
+    )
+    resume: Mapped["Resume | None"] = relationship(
         back_populates="user",
         uselist=False,
     )

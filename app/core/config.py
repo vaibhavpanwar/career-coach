@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://postgres:postgres@localhost:5432/career_coach"
     )
+    CLOUDINARY_CLOUD_NAME: str
+
+    CLOUDINARY_API_KEY: str
+    CLOUDINARY_API_SECRET: str
 
 
 settings = Settings()
