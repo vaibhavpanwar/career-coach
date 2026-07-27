@@ -28,5 +28,9 @@ class Settings(BaseSettings):
     openai_api_key: str = "ollama"
     openai_model: str = "qwen3.5:9b"
 
+    github_client_id: str
+    github_client_secret: str
+    github_redirect_uri: str = "http://127.0.0.1:8000/github/callback"
+
 
 settings = Settings()

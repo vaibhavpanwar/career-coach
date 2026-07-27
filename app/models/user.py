@@ -5,6 +5,7 @@ from sqlalchemy import DateTime, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
+from app.models.github_connection import GithubConnection
 
 if TYPE_CHECKING:
     from app.models.profile import Profile
@@ -26,6 +27,10 @@ class User(Base):
         uselist=False,
     )
     resume: Mapped["Resume | None"] = relationship(
+        back_populates="user",
+        uselist=False,
+    )
+    github_connection: Mapped["GithubConnection | None"] = relationship(
         back_populates="user",
         uselist=False,
     )
