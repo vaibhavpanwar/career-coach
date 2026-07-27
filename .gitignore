@@ -70,3 +70,5 @@ Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
+
+app/test.py

@@ -2,10 +2,12 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.helpers.ai import extract_structured
 from app.helpers.cloudinary_upload import upload_resume_pdf_bytes
 from app.helpers.pdf import extract_pdf_text_from_bytes
 from app.models import Resume
 from app.schemas.resume import ResumeResponse, ResumeUpdateRequest
+from app.schemas.resume_ai import ResumeIntelligence
 
 
 def _to_response(resume: Resume) -> ResumeResponse:
@@ -83,3 +85,49 @@ def update_resume(
     db.commit()
     db.refresh(resume)
     return _to_response(resume)
+
+
+def analyze_resume(user_id: int, db: Session) -> ResumeIntelligence:
+    resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
+    if not resume or not resume.extracted_text:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            detail="Resume not created yet or is not valid",
+        )
+    SYSTEM_PROMPT = """
+    You are a resume data extractor.
+    Rules:
+    - Extract ONLY facts explicitly present in the resume text.
+    - Do NOT invent, guess, or embellish anything.
+    - If a field is missing or unclear, use null / empty list.
+    - Do NOT rewrite bullets to sound better — keep meaning close to the original.
+    - Do NOT infer skills that are not clearly stated.
+    - Do NOT invent projects, companies, dates, education, or hobbies.
+    - Dates: copy as written in the resume (e.g. 01/2025, Present).
+    - total_experience_years: only set if clearly inferable from the text; otherwise null.
+    - objective: only if a summary/objective section exists; otherwise null. Do not write a new one.
+    - Return data matching the given schema exactly.
+    """
+
+    USER_PROMPT = f"""
+    Extract structured resume data from the text below.
+    Resume text:
+    ---
+    {resume.extracted_text}
+    ---
+    
+
+    """
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": USER_PROMPT},
+    ]
+
+    try:
+        res = extract_structured(messages=messages, response_model=ResumeIntelligence)
+        return res
+    except Exception as e:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(f"Something went wrong while analyzing resume: {str(e)}"),
+        )
