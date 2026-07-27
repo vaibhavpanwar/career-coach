@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
 from app.models.github_connection import GithubConnection
+from app.models.github_repo import GithubRepo
 
 if TYPE_CHECKING:
     from app.models.profile import Profile
@@ -33,4 +34,7 @@ class User(Base):
     github_connection: Mapped["GithubConnection | None"] = relationship(
         back_populates="user",
         uselist=False,
+    )
+    github_repos: Mapped[list["GithubRepo"]] = relationship(
+        back_populates="user",
     )
