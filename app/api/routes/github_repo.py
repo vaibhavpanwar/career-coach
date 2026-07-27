@@ -8,19 +8,19 @@ from app.services.github_repo import (
     sync_repos as sync_repos_service,
 )
 
-router = APIRouter(prefix="/github-repos", tags=["github"])
+router = APIRouter(prefix="/github", tags=["github"])
 
 
 @router.post("/sync")
-def sync_reposa(
+def sync_repos(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     return sync_repos_service(user_id=user.id, db=db)
 
 
-@router.get("/")
-def github_callback(
+@router.get("/repos")
+def list_user_repos(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
