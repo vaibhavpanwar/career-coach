@@ -87,13 +87,15 @@ def update_resume(
     return _to_response(resume)
 
 
-def analyze_resume(user_id: int, db: Session) -> ResumeIntelligence:
+def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence:
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
     if not resume or not resume.extracted_text:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             detail="Resume not created yet or is not valid",
         )
+    if not force and resume.intelligence:
+        return ResumeIntelligence.model_validate(resume.intelligence)
     SYSTEM_PROMPT = """
     You are a resume data extractor.
     Rules:
@@ -125,8 +127,15 @@ def analyze_resume(user_id: int, db: Session) -> ResumeIntelligence:
 
     try:
         res = extract_structured(messages=messages, response_model=ResumeIntelligence)
+        resume.intelligence = res.model_dump(mode="json")
+
+        db.commit()
+        db.refresh(resume)
+
         return res
     except Exception as e:
+        db.rollback()
+
         raise HTTPException(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(f"Something went wrong while analyzing resume: {str(e)}"),

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile, Query
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user
@@ -42,7 +42,8 @@ def update_resume(
 
 @router.post("/analyze")
 def analyze_resume(
+    force: bool = Query(False),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ResumeIntelligence:
-    return analyze_resume_service(user_id=user.id, db=db)
+    return analyze_resume_service(force=force, user_id=user.id, db=db)
