@@ -5,6 +5,7 @@ from sqlalchemy import DateTime, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
+from app.models.career_memory import CareerMemory
 from app.models.github_connection import GithubConnection
 from app.models.github_repo import GithubRepo
 
@@ -37,4 +38,8 @@ class User(Base):
     )
     github_repos: Mapped[list["GithubRepo"]] = relationship(
         back_populates="user",
+    )
+    career_memory: Mapped["CareerMemory | None"] = relationship(
+        back_populates="user",
+        uselist=False,
     )

@@ -77,7 +77,21 @@ Ye topics is project ke baad deliberately practise karunga:
 
 ---
 
+## Later optimizations (jab real problem aaye)
+
+Abhi skip — jab slow / rate-limit / scale dikhe tab karna:
+
+- [ ] GitHub sync parallelize: `asyncio.gather` + `Semaphore` (HTTP parallel, DB writes serial)
+- [ ] Sync me sirf top N repos enrich (languages / README / commits) — full list pe mat maarna
+- [ ] OAuth `state` short-lived token (abhi login JWT expiry reuse)
+- [ ] Resume analyze / GitHub sync background job pe (Phase 11 Celery)
+- [ ] GitHub routes naming cleanup (`/github/sync`, `/github/repos` consistent)
+- [ ] LinkedIn import (scraper nahi — paste/PDF pehle; alag thin phase)
+
+---
+
 ## Notes
 
 - Phase complete hone pe is file me 2–4 bullets add karte rehna.
 - Weak points pe tick tab laga jab chhota drill / notes khatam ho.
+- Optimizations tab tick jab actually implement ho — pehle se mat banao.

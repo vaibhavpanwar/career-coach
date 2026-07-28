@@ -4,6 +4,7 @@ from app.models.resume import Resume
 from app.models.github_connection import GithubConnection
 from app.models.github_repo import GithubRepo
 from app.models.github_commit import GithubCommit
+from app.models.career_memory import CareerMemory
 
 
 __all__ = [
@@ -13,4 +14,5 @@ __all__ = [
     "GithubConnection",
     "GithubRepo",
     "GithubCommit",
+    "CareerMemory",
 ]
