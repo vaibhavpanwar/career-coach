@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user
@@ -21,7 +21,8 @@ def sync_repos(
 
 @router.get("/repos")
 def list_user_repos(
+    with_commits: bool = Query(False),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return list_user_repos_service(user_id=user.id, db=db)
+    return list_user_repos_service(user_id=user.id, db=db, with_commits=with_commits)

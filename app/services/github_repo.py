@@ -2,7 +2,7 @@ from datetime import datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.helpers.github_api import (
     fetch_repo_languages,
@@ -117,7 +117,13 @@ def sync_repos(user_id: int, db: Session) -> dict:
         )
 
 
-def list_user_repos(user_id: int, db: Session) -> list[GithubRepoResponse]:
-    repos = db.scalars(select(GithubRepo).where(GithubRepo.user_id == user_id)).all()
+def list_user_repos(
+    user_id: int, db: Session, *, with_commits: bool = False
+) -> list[GithubRepoResponse]:
+    stmt = select(GithubRepo).where(GithubRepo.user_id == user_id)
+    if with_commits:
+        stmt = stmt.options(selectinload(GithubRepo.commits))
+
+    repos = db.scalars(stmt).all()
 
     return [GithubRepoResponse.model_validate(repo) for repo in repos]

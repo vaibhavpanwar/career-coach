@@ -3,6 +3,17 @@ from pydantic import BaseModel, ConfigDict
 from typing import Any
 
 
+class GithubCommitResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    sha: str
+    message: str
+    author_name: str | None = None
+    author_email: str | None = None
+    html_url: str | None = None
+    committed_at: datetime | None = None
+
+
 class GithubRepoResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -28,3 +39,4 @@ class GithubRepoResponse(BaseModel):
 
     created_at: datetime
     updated_at: datetime
+    commits: list[GithubCommitResponse] = []
