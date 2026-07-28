@@ -1,0 +1,83 @@
+# Key Learnings
+
+> Phase 0–5 me kya seekha (short). Baad me practise ke weak points alag section me.
+
+---
+
+## Phase 0 — Foundation
+
+- Project layout: `app/`, `uv`, venv
+- FastAPI app + `/health`
+- `pydantic-settings` se config / `.env`
+- Basic logging setup
+
+---
+
+## Phase 1 — Auth
+
+- Register / login flow
+- Password hashing (argon2)
+- JWT create + decode
+- `Depends()` + `HTTPBearer` se protected routes
+
+---
+
+## Phase 2 — Database
+
+- PostgreSQL + SQLAlchemy models (`Mapped`, `mapped_column`)
+- Alembic migrations
+- Relationships + `back_populates`
+- Thin routes, logic in **services**
+
+---
+
+## Phase 3 — Resume Service
+
+- File upload (`UploadFile`) + PDF-only validation
+- PDF text extract (PyMuPDF)
+- Cloudinary pe file store
+- Resume row DB me (text + metadata)
+
+---
+
+## Phase 4 — Resume Intelligence
+
+- Local LLM via Ollama + OpenAI-compatible client
+- **Instructor** → Pydantic `response_model` (structured output)
+- Prompt: extract only, don’t invent
+- Thinking off: `reasoning_effort: none`
+- Result JSONB me store + `force` se re-run / cache
+
+---
+
+## Phase 5 — GitHub
+
+- OAuth: connect URL → callback → access token
+- `state` JWT se user identify (callback pe Bearer nahi hota)
+- GitHub REST + **pagination** (`page` / `per_page`)
+- Repo sync upsert (`UniqueConstraint`)
+- Languages + README (base64 decode) + commits
+- Session: `flush` vs `commit` vs `rollback`
+- FK `ondelete="CASCADE"` + ORM `cascade` / `delete-orphan`
+- `with httpx.Client()` (context manager)
+- Pydantic `from_attributes=True` for ORM → schema
+
+---
+
+## Weak points of Python (project ke baad practise)
+
+Ye topics is project ke baad deliberately practise karunga:
+
+- [ ] List comprehension
+- [ ] `*args` and `**kwargs`
+- [ ] Object vs dictionary
+- [ ] Pydantic (deep dive — validators, nested models, `ConfigDict`)
+- [ ] `with` / context managers (khud likhna)
+- [ ] Async programming in Python (`async` / `await`, FastAPI async routes, `httpx.AsyncClient`)
+
+---
+
+## Notes
+
+- Phase complete hone pe is file me 2–4 bullets add karte rehna.
+- Weak points pe tick tab laga jab chhota drill / notes khatam ho.
