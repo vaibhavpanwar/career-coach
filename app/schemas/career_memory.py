@@ -1,3 +1,5 @@
+from datetime import datetime
+from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 
@@ -12,3 +14,11 @@ class CareerMemoryResponse(BaseModel):
     recommended_roles: list[str] = []
     growth_areas: list[str] = []
     summary: str | None = None
+
+
+class CareerMemoryFullResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    sources: dict[str, Any] | None = None
+    updated_at: datetime
+    memory: CareerMemoryResponse

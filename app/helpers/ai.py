@@ -15,7 +15,8 @@ def get_instructor_client(
         OpenAI(
             base_url=base_url or settings.openai_base_url,
             api_key=api_key or settings.openai_api_key,
-        )
+        ),
+        mode=instructor.Mode.JSON,
     )
 
 

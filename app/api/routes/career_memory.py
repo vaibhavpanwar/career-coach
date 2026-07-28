@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user
 from app.database.session import get_db
-from app.schemas.career_memory import CareerMemoryResponse
+from app.schemas.career_memory import CareerMemoryFullResponse, CareerMemoryResponse
 from app.services.career_memory import (
     get_career_memory as get_career_memory_service,
     build_career_memory as build_career_memory_service,
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/career-memory", tags=["career-memory"])
 @router.get("/")
 def get_career_memory(
     user=Depends(get_current_user), db: Session = Depends(get_db)
-) -> CareerMemoryResponse:
+) -> CareerMemoryFullResponse:
     return get_career_memory_service(user_id=user.id, db=db)
 
 

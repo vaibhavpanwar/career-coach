@@ -1,12 +1,13 @@
+import json
+
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.helpers.ai import extract_structured
-from app.models import Profile, Resume, CareerMemory, GithubRepo
-from app.schemas.career_memory import CareerMemoryResponse
+from app.models import CareerMemory, Profile, Resume
+from app.schemas.career_memory import CareerMemoryFullResponse, CareerMemoryResponse
 from app.services.github_repo import list_user_repos
-import json
 
 
 def _profile_payload(profile: Profile) -> dict:
@@ -21,9 +22,10 @@ def _profile_payload(profile: Profile) -> dict:
 
 
 def _repos_payload(repos: list) -> list[dict]:
-    out = []
-    for r in repos:
-        # r is GithubRepoResponse
+    # keep payload small so local models stay in "extract" mode
+    ranked = sorted(repos, key=lambda r: r.stars or 0, reverse=True)[:10]
+    out: list[dict] = []
+    for r in ranked:
         out.append(
             {
                 "name": r.name,
@@ -32,7 +34,7 @@ def _repos_payload(repos: list) -> list[dict]:
                 "language": r.language,
                 "languages": r.languages,
                 "stars": r.stars,
-                "readme_excerpt": (r.readme_text or "")[:1500] or None,
+                "readme_excerpt": (r.readme_text or "")[:300] or None,
             }
         )
     return out
@@ -40,21 +42,21 @@ def _repos_payload(repos: list) -> list[dict]:
 
 def build_career_memory(user_id: int, force: bool, db: Session) -> CareerMemoryResponse:
     profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
-
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
 
     if not resume or not resume.extracted_text or not profile:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            detail="Profile is incomplete for evaluation, please check uploaded resume and validate profile details",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                "Profile is incomplete for evaluation, please check uploaded "
+                "resume and validate profile details"
+            ),
         )
 
-    career_mem_exists = db.scalar(
-        select(CareerMemory).where(CareerMemory.user_id == user_id)
-    )
+    career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
 
-    if not force and career_mem_exists:
-        return CareerMemoryResponse.model_validate(career_mem_exists.memory)
+    if not force and career_mem and career_mem.memory:
+        return CareerMemoryResponse.model_validate(career_mem.memory)
 
     resume_payload = resume.intelligence or {"raw_text": resume.extracted_text}
     user_repos = list_user_repos(user_id=user_id, db=db, with_commits=False)
@@ -66,19 +68,24 @@ def build_career_memory(user_id: int, force: bool, db: Session) -> CareerMemoryR
     }
 
     SYSTEM_PROMPT = """
-    You are building a Career Memory by MERGING profile, resume, and GitHub data.
-    Rules:
-    - Use only facts present in the sources.
-    - Merge duplicates (e.g. skill in resume + GitHub language).
-    - strengths/weaknesses/goals: only if clearly supported; else empty list.
-    - Do not invent employers, skills, or achievements.
-    - Return data matching the schema exactly.
-    """.strip()
+You are a data extraction engine that builds Career Memory by MERGING profile, resume, and GitHub data.
+You are NOT a career advisor.
+
+Rules:
+- Use ONLY facts present in the sources.
+- Merge duplicates (e.g. skill in resume + GitHub language).
+- strengths / weaknesses / goals / growth_areas: only if clearly supported; else empty list.
+- Do NOT invent employers, skills, or achievements.
+- Do NOT write markdown, recommendations, or explanations.
+- Return data matching the schema exactly.
+""".strip()
 
     USER_PROMPT = f"""
-    Build career memory from these sources (JSON):
-    {json.dumps(sources, ensure_ascii=False, indent=2, default=str)}
-    """.strip()
+Build career memory from these sources (JSON).
+Respond with structured data only. No prose.
+
+{json.dumps(sources, ensure_ascii=False, indent=2, default=str)}
+""".strip()
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -86,38 +93,44 @@ def build_career_memory(user_id: int, force: bool, db: Session) -> CareerMemoryR
     ]
 
     try:
-        res = extract_structured(messages=messages, response_model=CareerMemoryResponse)
-        if not career_mem_exists:
-            career_mem_exists = CareerMemory(user_id=user_id)
+        result = extract_structured(
+            messages=messages,
+            response_model=CareerMemoryResponse,
+        )
 
-        career_mem_exists.memory = res.model_dump()
-        career_mem_exists.sources = {
+        if career_mem is None:
+            career_mem = CareerMemory(user_id=user_id)
+            db.add(career_mem)
+
+        career_mem.memory = result.model_dump()
+        career_mem.sources = {
             "profile": True,
             "resume_intelligence": bool(resume.intelligence),
             "github_repo_count": len(user_repos),
+            "github_repos_used": len(sources["github_repos"]),
         }
-        db.add(career_mem_exists)
-        db.commit()
-        db.refresh(career_mem_exists)
 
-        return career_mem_exists.memory
+        db.commit()
+        db.refresh(career_mem)
+
+        return result
+    except HTTPException:
+        raise
     except Exception as e:
         db.rollback()
-
         raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(f"Something went wrong while analyzing resume: {e}"),
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Something went wrong while building career memory: {e}",
         )
 
 
-def get_career_memory(user_id: int, db: Session):
-
+def get_career_memory(user_id: int, db: Session) -> CareerMemoryFullResponse:
     career_memory = db.scalar(
         select(CareerMemory).where(CareerMemory.user_id == user_id)
     )
-
-    if not career_memory:
+    if not career_memory or not career_memory.memory:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, detail="Career memory not ready yet"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Career memory not ready yet",
         )
-    return CareerMemoryResponse.model_validate(career_memory.memory)
+    return CareerMemoryFullResponse.model_validate(career_memory)
