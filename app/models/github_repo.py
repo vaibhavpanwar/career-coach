@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
+from app.models.github_commit import GithubCommit
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -60,3 +61,7 @@ class GithubRepo(Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="github_repos")
+    commits: Mapped[list["GithubCommit"]] = relationship(
+        back_populates="repo",
+        cascade="all, delete-orphan",
+    )

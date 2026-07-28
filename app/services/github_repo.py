@@ -4,8 +4,13 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.helpers.github_api import list_repos
-from app.models import GithubConnection, GithubRepo
+from app.helpers.github_api import (
+    fetch_repo_languages,
+    fetch_repo_readme,
+    list_repo_commits,
+    list_repos,
+)
+from app.models import GithubCommit, GithubConnection, GithubRepo
 from app.schemas.github_repo import GithubRepoResponse
 
 
@@ -13,6 +18,36 @@ def _parse_github_datetime(value: str | None) -> datetime | None:
     if not value:
         return None
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _upsert_commits(
+    db: Session,
+    *,
+    repo_row: GithubRepo,
+    access_token: str,
+) -> int:
+    remote = list_repo_commits(access_token, repo_row.full_name)
+    count = 0
+    for item in remote:
+        sha = item["sha"]
+        commit_block = item.get("commit") or {}
+        author = commit_block.get("author") or {}
+        existing = db.scalar(
+            select(GithubCommit).where(
+                GithubCommit.repo_id == repo_row.id,
+                GithubCommit.sha == sha,
+            )
+        )
+        if existing is None:
+            existing = GithubCommit(repo_id=repo_row.id, sha=sha)
+            db.add(existing)
+        existing.message = (commit_block.get("message") or "")[:10000]
+        existing.author_name = author.get("name")
+        existing.author_email = author.get("email")
+        existing.html_url = item.get("html_url")
+        existing.committed_at = _parse_github_datetime(author.get("date"))
+        count += 1
+    return count
 
 
 def sync_repos(user_id: int, db: Session) -> dict:
@@ -26,11 +61,14 @@ def sync_repos(user_id: int, db: Session) -> dict:
         )
 
     remote_repos = list_repos(access_token=gh_connection.access_token)
-    synced = 0
+    synced_repos = 1
+    synced_commits = 0
+    token = gh_connection.access_token
 
     try:
         for repo in remote_repos:
             github_repo_id = repo["id"]
+            repo_name = repo["full_name"]
 
             existing = db.scalar(
                 select(GithubRepo).where(
@@ -45,6 +83,7 @@ def sync_repos(user_id: int, db: Session) -> dict:
                     github_repo_id=github_repo_id,
                 )
                 db.add(existing)
+                db.flush()
 
             existing.name = repo["name"]
             existing.full_name = repo["full_name"]
@@ -56,10 +95,18 @@ def sync_repos(user_id: int, db: Session) -> dict:
             existing.is_private = bool(repo.get("private"))
             existing.pushed_at = _parse_github_datetime(repo.get("pushed_at"))
 
-            synced += 1
+            # fetching language repo wise
+            existing.languages = fetch_repo_languages(token, repo_name)
+            existing.readme_text = fetch_repo_readme(token, repo_name)
+            synced_commits += _upsert_commits(db, repo_row=existing, access_token=token)
+
+            synced_repos += 1
 
         db.commit()
-        return {"synced": synced}
+        return {
+            "synced_repos": synced_repos,
+            "synced_commits": synced_commits,
+        }
     except HTTPException:
         raise
     except Exception as e:
