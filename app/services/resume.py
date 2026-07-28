@@ -138,5 +138,5 @@ def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence
 
         raise HTTPException(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(f"Something went wrong while analyzing resume: {str(e)}"),
+            detail=str(f"Something went wrong while analyzing resume: {e}"),
         )
