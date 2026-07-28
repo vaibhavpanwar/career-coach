@@ -1,7 +1,9 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
-class CareerMemoryData(BaseModel):
+class CareerMemoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     skills: list[str] = []
     strengths: list[str] = []
     weaknesses: list[str] = []

@@ -7,6 +7,7 @@ from app.api.routes.profile import router as profile_router
 from app.api.routes.resume import router as resume_router
 from app.api.routes.github_oauth import router as github_router
 from app.api.routes.github_repo import router as github_repo_router
+from app.api.routes.career_memory import router as career_memory_router
 from app.core.config import settings
 from app.core.logging import setup_logging
 
@@ -21,6 +22,7 @@ app.include_router(profile_router)
 app.include_router(resume_router)
 app.include_router(github_router)
 app.include_router(github_repo_router)
+app.include_router(career_memory_router)
 
 
 @app.get("/health")
