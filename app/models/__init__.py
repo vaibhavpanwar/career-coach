@@ -3,5 +3,14 @@ from app.models.user import User
 from app.models.resume import Resume
 from app.models.github_connection import GithubConnection
 from app.models.github_repo import GithubRepo
+from app.models.github_commit import GithubCommit
 
-__all__ = ["User", "Profile", "Resume", "GithubConnection", "GithubRepo"]
+
+__all__ = [
+    "User",
+    "Profile",
+    "Resume",
+    "GithubConnection",
+    "GithubRepo",
+    "GithubCommit",
+]
