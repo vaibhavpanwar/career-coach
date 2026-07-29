@@ -64,6 +64,16 @@
 
 ---
 
+## Phase 7 — Job Service
+
+- JSearch `/search-v2` helper (`httpx` + Pydantic validate); discovery live, DB nahi
+- Smart query: career memory role + profile location + experience ±2 years
+- `user_jobs` pipeline: save on action only; `(user_id, external_job_id)` unique; status enum
+- `HttpUrl` → DB: `model_dump(mode="json")`; param name shadowing (`status` vs FastAPI `status`)
+- Duplicate save → 409; `APPLIED` pe `applied_at` set
+
+---
+
 ## Weak points of Python (project ke baad practise)
 
 Ye topics is project ke baad deliberately practise karunga:

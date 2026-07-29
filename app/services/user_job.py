@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -69,7 +71,7 @@ def save_job(data: UserJobRequest, user_id: int, db: Session) -> UserJobResponse
     )
     if job_exists:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=status.HTTP_409_CONFLICT,
             detail="You have already saved this job, please try updating status for same",
         )
     payload = data.model_dump(mode="json")
@@ -93,6 +95,8 @@ def update_job_status(
             detail="Job does not exist",
         )
     job_exists.status = job_status
+    if job_status == JobStatus.APPLIED and job_exists.applied_at is None:
+        job_exists.applied_at = datetime.now(timezone.utc)
 
     db.commit()
     db.refresh(job_exists)
