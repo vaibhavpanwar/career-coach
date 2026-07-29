@@ -68,24 +68,24 @@ def build_career_memory(user_id: int, force: bool, db: Session) -> CareerMemoryR
     }
 
     SYSTEM_PROMPT = """
-You are a data extraction engine that builds Career Memory by MERGING profile, resume, and GitHub data.
-You are NOT a career advisor.
+        You are a data extraction engine that builds Career Memory by MERGING profile, resume, and GitHub data.
+        You are NOT a career advisor.
 
-Rules:
-- Use ONLY facts present in the sources.
-- Merge duplicates (e.g. skill in resume + GitHub language).
-- strengths / weaknesses / goals / growth_areas: only if clearly supported; else empty list.
-- Do NOT invent employers, skills, or achievements.
-- Do NOT write markdown, recommendations, or explanations.
-- Return data matching the schema exactly.
-""".strip()
+        Rules:
+        - Use ONLY facts present in the sources.
+        - Merge duplicates (e.g. skill in resume + GitHub language).
+        - strengths / weaknesses / goals / growth_areas: only if clearly supported; else empty list.
+        - Do NOT invent employers, skills, or achievements.
+        - Do NOT write markdown, recommendations, or explanations.
+        - Return data matching the schema exactly.
+        """.strip()
 
     USER_PROMPT = f"""
-Build career memory from these sources (JSON).
-Respond with structured data only. No prose.
+        Build career memory from these sources (JSON).
+        Respond with structured data only. No prose.
 
-{json.dumps(sources, ensure_ascii=False, indent=2, default=str)}
-""".strip()
+        {json.dumps(sources, ensure_ascii=False, indent=2, default=str)}
+        """.strip()
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},

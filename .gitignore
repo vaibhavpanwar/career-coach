@@ -72,3 +72,5 @@ Thumbs.db
 .ipynb_checkpoints/
 
 app/test.py
+
+dump.js
