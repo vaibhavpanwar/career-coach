@@ -7,17 +7,35 @@ from app.schemas.user_job import JSearchJobResponse, UserJobRequest, UserJobResp
 from app.services.user_job import (
     fetch_user_jobs as fetch_user_jobs_service,
     save_job as save_job_service,
+    list_user_jobs as list_user_jobs_service,
+    get_user_job as get_user_job_service,
     update_job_status as update_job_service,
 )
 
 router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
 
 
-@router.get("/")
+@router.get("/search")
 def fetch_user_jobs(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> JSearchJobResponse:
     return fetch_user_jobs_service(user_id=user.id, db=db)
+
+
+@router.get("/")
+def list_user_jobs(
+    user=Depends(get_current_user), db: Session = Depends(get_db)
+) -> list[UserJobResponse]:
+    return list_user_jobs_service(user_id=user.id, db=db)
+
+
+@router.get("/{job_id}")
+def get_user_job(
+    job_id: int,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserJobResponse:
+    return get_user_job_service(job_id=job_id, user_id=user.id, db=db)
 
 
 @router.post("/")

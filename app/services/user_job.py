@@ -40,23 +40,25 @@ def _build_search_query(memory: CareerMemoryResponse, profile: Profile | None) -
     return " ".join(parts)
 
 
-def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
-    career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
-    if not career_mem or not career_mem.memory:
+def list_user_jobs(user_id: int, db: Session) -> list[UserJobResponse]:
+    jobs = db.scalars(
+        select(UserJob)
+        .where(UserJob.user_id == user_id)
+        .order_by(UserJob.updated_at.desc())
+    ).all()
+    return [UserJobResponse.model_validate(job) for job in jobs]
+
+
+def get_user_job(job_id: int, user_id: int, db: Session) -> UserJobResponse:
+    job = db.scalar(
+        select(UserJob).where(UserJob.id == job_id, UserJob.user_id == user_id)
+    )
+    if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Career memory not ready yet — build it first",
+            detail="Job not found",
         )
-
-    memory = CareerMemoryResponse.model_validate(career_mem.memory)
-    profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
-
-    query = _build_search_query(memory, profile)
-    print(query, "check")
-    result = search_jobs(query=query, num_pages=2, country="in")
-
-    result.data.jobs = result.data.jobs[:20]
-    return result
+    return UserJobResponse.model_validate(job)
 
 
 def save_job(data: UserJobRequest, user_id: int, db: Session) -> UserJobResponse:
@@ -95,3 +97,22 @@ def update_job_status(
     db.commit()
     db.refresh(job_exists)
     return UserJobResponse.model_validate(job_exists)
+
+
+def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
+    career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
+    if not career_mem or not career_mem.memory:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Career memory not ready yet — build it first",
+        )
+
+    memory = CareerMemoryResponse.model_validate(career_mem.memory)
+    profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
+
+    query = _build_search_query(memory, profile)
+    print(query, "check")
+    result = search_jobs(query=query, num_pages=2, country="in")
+
+    result.data.jobs = result.data.jobs[:20]
+    return result
