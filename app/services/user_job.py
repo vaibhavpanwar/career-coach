@@ -18,6 +18,12 @@ from app.schemas.user_job import (
 )
 
 
+def _overlap_score(memory: CareerMemoryResponse, job) -> int:
+    text = f"{job.job_title} {job.job_description or ''}".lower()
+    skills = [s.lower() for s in (memory.skills or [])]
+    return sum(1 for s in skills if s and s in text)
+
+
 def _build_search_query(memory: CareerMemoryResponse, profile: Profile | None) -> str:
     """Rule-based query from career memory"""
     role = None
@@ -124,7 +130,9 @@ def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
     print(query, "check")
     result = search_jobs(query=query, num_pages=2, country="in")
 
-    result.data.jobs = result.data.jobs[:20]
+    jobs = result.data.jobs[:20]
+    jobs.sort(key=lambda j: _overlap_score(memory, j), reverse=True)
+    result.data.jobs = jobs
     return result
 
 
