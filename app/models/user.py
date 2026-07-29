@@ -5,13 +5,15 @@ from sqlalchemy import DateTime, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
-from app.models.career_memory import CareerMemory
-from app.models.github_connection import GithubConnection
-from app.models.github_repo import GithubRepo
+
 
 if TYPE_CHECKING:
     from app.models.profile import Profile
     from app.models.resume import Resume
+    from app.models.career_memory import CareerMemory
+    from app.models.github_connection import GithubConnection
+    from app.models.github_repo import GithubRepo
+    from app.models.user_job import UserJob
 
 
 class User(Base):
@@ -42,4 +44,7 @@ class User(Base):
     career_memory: Mapped["CareerMemory | None"] = relationship(
         back_populates="user",
         uselist=False,
+    )
+    jobs: Mapped[list["UserJob"]] = relationship(
+        back_populates="user",
     )

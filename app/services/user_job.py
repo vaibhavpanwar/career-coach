@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 from app.helpers.jsearch_api import search_jobs
 from app.models.career_memory import CareerMemory
 from app.models.profile import Profile
+from app.models.user_job import JobStatus, UserJob
 from app.schemas.career_memory import CareerMemoryResponse
-from app.schemas.user_job import JSearchJobResponse
+from app.schemas.user_job import JSearchJobResponse, UserJobRequest, UserJobResponse
 
 
 def _build_search_query(memory: CareerMemoryResponse, profile: Profile | None) -> str:
@@ -51,8 +52,46 @@ def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
     profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
 
     query = _build_search_query(memory, profile)
-
+    print(query, "check")
     result = search_jobs(query=query, num_pages=2, country="in")
 
     result.data.jobs = result.data.jobs[:20]
     return result
+
+
+def save_job(data: UserJobRequest, user_id: int, db: Session) -> UserJobResponse:
+    job_exists = db.scalar(
+        select(UserJob).where(
+            UserJob.user_id == user_id
+            and UserJob.external_job_id == data.external_job_id
+        )
+    )
+    if job_exists:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="You have already saved this job, please try updating status for same",
+        )
+
+    job = UserJob(user_id=user_id, status=JobStatus.SAVED, **data.model_dump())
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return UserJobResponse.model_validate(job)
+
+
+def update_job_status(
+    status: JobStatus, job_id: int, user_id: int, db: Session
+) -> UserJobResponse:
+    job_exists = db.scalar(
+        select(UserJob).where(UserJob.user_id == user_id and UserJob.id != job_id)
+    )
+    if job_exists:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job does not exist",
+        )
+    job_exists.status = status
+
+    db.commit()
+    db.refresh(job_exists)
+    return UserJobResponse.model_validate(job_exists)

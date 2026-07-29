@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from app.models.user_job import JobStatus
 
 
 class JSearchJob(BaseModel):
@@ -38,3 +40,25 @@ class JSearchJobResponse(BaseModel):
     status: str
     request_id: str | None = None
     data: JSearchData
+
+
+class UserJobRequest(BaseModel):
+    external_job_id: str
+    title: str
+    employer_name: str
+    employer_logo: str
+    location: str
+    description: str | None = None
+    apply_link: HttpUrl
+    employment_type: str | None = None
+    is_remote: bool = False
+    applied_at: datetime
+
+
+class UserJobResponse(UserJobRequest):
+    model_config = ConfigDict(from_attributes=True)
+    status: JobStatus = JobStatus.SAVED
+
+    user_id: str
+    created_at: datetime
+    updated_at: datetime

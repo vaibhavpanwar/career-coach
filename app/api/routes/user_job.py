@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.auth.deps import get_current_user
 from app.database.session import get_db
-from app.schemas.user_job import JSearchJobResponse
+from app.models.user_job import JobStatus
+from app.schemas.user_job import JSearchJobResponse, UserJobRequest, UserJobResponse
 from app.services.user_job import (
     fetch_user_jobs as fetch_user_jobs_service,
+    save_job as save_job_service,
+    update_job_status as update_job_service,
 )
 
 router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
@@ -15,3 +18,20 @@ def fetch_user_jobs(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> JSearchJobResponse:
     return fetch_user_jobs_service(user_id=user.id, db=db)
+
+
+@router.post("/")
+def save_job(
+    data: UserJobRequest, user=Depends(get_current_user), db: Session = Depends(get_db)
+) -> UserJobResponse:
+    return save_job_service(data=data, user_id=user.id, db=db)
+
+
+@router.post("/{job_id}")
+def update_job_status(
+    job_id: int,
+    status: JobStatus = Query(),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserJobResponse:
+    return update_job_service(status=status, user_id=user.id, job_id=job_id, db=db)
