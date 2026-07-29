@@ -87,6 +87,8 @@ Abhi skip — jab slow / rate-limit / scale dikhe tab karna:
 - [ ] Resume analyze / GitHub sync background job pe (Phase 11 Celery)
 - [ ] GitHub routes naming cleanup (`/github/sync`, `/github/repos` consistent)
 - [ ] LinkedIn import (scraper nahi — paste/PDF pehle; alag thin phase)
+- [ ] Consider salaries in job search query
+
 
 ---
 

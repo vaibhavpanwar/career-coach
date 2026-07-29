@@ -27,11 +27,11 @@ def save_job(
     return save_job_service(data=data, user_id=user.id, db=db)
 
 
-@router.post("/{job_id}")
+@router.put("/{job_id}")
 def update_job_status(
     job_id: int,
-    status: JobStatus = Query(),
+    status: JobStatus = Query(...),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> UserJobResponse:
-    return update_job_service(status=status, user_id=user.id, job_id=job_id, db=db)
+    return update_job_service(job_status=status, user_id=user.id, job_id=job_id, db=db)

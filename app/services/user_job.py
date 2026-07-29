@@ -62,8 +62,7 @@ def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
 def save_job(data: UserJobRequest, user_id: int, db: Session) -> UserJobResponse:
     job_exists = db.scalar(
         select(UserJob).where(
-            UserJob.user_id == user_id
-            and UserJob.external_job_id == data.external_job_id
+            UserJob.user_id == user_id, UserJob.external_job_id == data.external_job_id
         )
     )
     if job_exists:
@@ -71,8 +70,9 @@ def save_job(data: UserJobRequest, user_id: int, db: Session) -> UserJobResponse
             status_code=status.HTTP_404_NOT_FOUND,
             detail="You have already saved this job, please try updating status for same",
         )
+    payload = data.model_dump(mode="json")
 
-    job = UserJob(user_id=user_id, status=JobStatus.SAVED, **data.model_dump())
+    job = UserJob(user_id=user_id, status=JobStatus.SAVED, **payload)
     db.add(job)
     db.commit()
     db.refresh(job)
@@ -80,17 +80,17 @@ def save_job(data: UserJobRequest, user_id: int, db: Session) -> UserJobResponse
 
 
 def update_job_status(
-    status: JobStatus, job_id: int, user_id: int, db: Session
+    job_status: JobStatus, job_id: int, user_id: int, db: Session
 ) -> UserJobResponse:
     job_exists = db.scalar(
-        select(UserJob).where(UserJob.user_id == user_id and UserJob.id != job_id)
+        select(UserJob).where(UserJob.user_id == user_id, UserJob.id == job_id)
     )
-    if job_exists:
+    if not job_exists:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Job does not exist",
         )
-    job_exists.status = status
+    job_exists.status = job_status
 
     db.commit()
     db.refresh(job_exists)
