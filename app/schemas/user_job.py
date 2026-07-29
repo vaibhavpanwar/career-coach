@@ -1,5 +1,7 @@
 from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
 from app.models.user_job import JobStatus
 
 
@@ -42,23 +44,81 @@ class JSearchJobResponse(BaseModel):
     data: JSearchData
 
 
+class JobMatchResult(BaseModel):
+    """LLM structured evaluation of one job vs career memory."""
+
+    match_score: int = Field(ge=0, le=100, description="0-100 fit score")
+    match_summary: str = Field(description="2-3 sentences why this score")
+    missing_skills: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(
+        default_factory=list,
+        description="Resume or learning improvements",
+    )
+
+
+class RankedJob(JSearchJob):
+    """Search result + match (Stateless)"""
+
+    match_score: int
+    match_summary: str
+    missing_skills: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+
+
+class RankedJobsResponse(BaseModel):
+    jobs: list[RankedJob] = Field(default_factory=list)
+    query: str | None = None
+
+
 class UserJobRequest(BaseModel):
     external_job_id: str
     title: str
-    employer_name: str
-    employer_logo: str
-    location: str
+    employer_name: str | None = None
+    employer_logo: str | None = None
+    location: str | None = None
     description: str | None = None
-    apply_link: HttpUrl
+    apply_link: HttpUrl | None = None
     employment_type: str | None = None
     is_remote: bool = False
-    applied_at: datetime
+    applied_at: datetime | None = None
 
 
-class UserJobResponse(UserJobRequest):
+class UserJobResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    status: JobStatus = JobStatus.SAVED
 
+    id: int
     user_id: int
+    external_job_id: str
+    title: str
+    employer_name: str | None = None
+    employer_logo: str | None = None
+    location: str | None = None
+    description: str | None = None
+    apply_link: str | None = None
+    employment_type: str | None = None
+    is_remote: bool | None = None
+    status: JobStatus
+
+    match_score: int | None = None
+    match_summary: str | None = None
+    missing_skills: list[str] | None = None
+    recommendations: list[str] | None = None
+    evaluated_at: datetime | None = None
+
+    applied_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class EvaluateJobRequest(BaseModel):
+    """Evaluate button — job snapshot from search."""
+
+    external_job_id: str
+    title: str
+    employer_name: str | None = None
+    employer_logo: str | None = None
+    location: str | None = None
+    description: str | None = None
+    apply_link: HttpUrl | None = None
+    employment_type: str | None = None
+    is_remote: bool = False

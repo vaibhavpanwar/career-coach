@@ -4,12 +4,18 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.helpers.job_match import evaluate_job_match
 from app.helpers.jsearch_api import search_jobs
 from app.models.career_memory import CareerMemory
 from app.models.profile import Profile
 from app.models.user_job import JobStatus, UserJob
 from app.schemas.career_memory import CareerMemoryResponse
-from app.schemas.user_job import JSearchJobResponse, UserJobRequest, UserJobResponse
+from app.schemas.user_job import (
+    EvaluateJobRequest,
+    JSearchJobResponse,
+    UserJobRequest,
+    UserJobResponse,
+)
 
 
 def _build_search_query(memory: CareerMemoryResponse, profile: Profile | None) -> str:
@@ -120,3 +126,56 @@ def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
 
     result.data.jobs = result.data.jobs[:20]
     return result
+
+
+def evaluate_job(
+    data: EvaluateJobRequest,
+    user_id: int,
+    db: Session,
+    *,
+    force: bool = False,
+) -> UserJobResponse:
+    career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
+    if not career_mem or not career_mem.memory:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Career memory not ready yet — build it first",
+        )
+
+    memory = CareerMemoryResponse.model_validate(career_mem.memory)
+    job = db.scalar(
+        select(UserJob).where(
+            UserJob.user_id == user_id,
+            UserJob.external_job_id == data.external_job_id,
+        )
+    )
+    # Cache hit — already evaluated
+    if job and job.evaluated_at is not None and not force:
+        return UserJobResponse.model_validate(job)
+
+    match = evaluate_job_match(
+        memory,
+        title=data.title,
+        description=data.description or (job.description if job else None),
+        employer_name=data.employer_name,
+        location=data.location,
+    )
+
+    payload = data.model_dump(mode="json")
+
+    if job is None:
+        job = UserJob(user_id=user_id, status=JobStatus.SAVED, **payload)
+        db.add(job)
+    else:
+        # refresh snapshot fields from request
+        for key, value in payload.items():
+            setattr(job, key, value)
+    # storing evaluations by LLM
+    job.match_score = match.match_score
+    job.match_summary = match.match_summary
+    job.missing_skills = match.missing_skills
+    job.recommendations = match.recommendations
+    job.evaluated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(job)
+    return UserJobResponse.model_validate(job)

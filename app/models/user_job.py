@@ -1,17 +1,21 @@
 from datetime import datetime
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Integer,
     String,
     Text,
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.database.session import Base
 
 if TYPE_CHECKING:
@@ -58,6 +62,15 @@ class UserJob(Base):
     status: Mapped[JobStatus] = mapped_column(
         SqlEnum(JobStatus, name="job_status"),
         default=JobStatus.SAVED,
+    )
+
+    # AI Evaluation columns
+    match_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    match_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    missing_skills: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
+    recommendations: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
+    evaluated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -3,13 +3,19 @@ from sqlalchemy.orm import Session
 from app.auth.deps import get_current_user
 from app.database.session import get_db
 from app.models.user_job import JobStatus
-from app.schemas.user_job import JSearchJobResponse, UserJobRequest, UserJobResponse
+from app.schemas.user_job import (
+    EvaluateJobRequest,
+    JSearchJobResponse,
+    UserJobRequest,
+    UserJobResponse,
+)
 from app.services.user_job import (
     fetch_user_jobs as fetch_user_jobs_service,
     save_job as save_job_service,
     list_user_jobs as list_user_jobs_service,
     get_user_job as get_user_job_service,
     update_job_status as update_job_service,
+    evaluate_job as evaluate_job_service,
 )
 
 router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
@@ -27,6 +33,16 @@ def list_user_jobs(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> list[UserJobResponse]:
     return list_user_jobs_service(user_id=user.id, db=db)
+
+
+@router.post("/evaluate")
+def evaluate_job(
+    data: EvaluateJobRequest,
+    force: bool = Query(False),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserJobResponse:
+    return evaluate_job_service(data=data, user_id=user.id, db=db, force=force)
 
 
 @router.get("/{job_id}")
