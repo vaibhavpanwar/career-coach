@@ -5,6 +5,7 @@ from app.models.github_connection import GithubConnection
 from app.models.github_repo import GithubRepo
 from app.models.github_commit import GithubCommit
 from app.models.career_memory import CareerMemory
+from app.models.user_job import UserJob
 
 
 __all__ = [
@@ -15,4 +16,5 @@ __all__ = [
     "GithubRepo",
     "GithubCommit",
     "CareerMemory",
+    "UserJob",
 ]
