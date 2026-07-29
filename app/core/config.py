@@ -32,5 +32,7 @@ class Settings(BaseSettings):
     github_client_secret: str
     github_redirect_uri: str = "http://127.0.0.1:8000/github/callback"
 
+    jsearch_api_key: str
+
 
 settings = Settings()
