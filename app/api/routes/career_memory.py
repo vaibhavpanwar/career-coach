@@ -12,14 +12,14 @@ from app.services.career_memory import (
 router = APIRouter(prefix="/career-memory", tags=["career-memory"])
 
 
-@router.get("/")
+@router.get("")
 def get_career_memory(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> CareerMemoryFullResponse:
     return get_career_memory_service(user_id=user.id, db=db)
 
 
-@router.post("/")
+@router.post("")
 def build_career_memory(
     force: bool = Query(False),
     user=Depends(get_current_user),

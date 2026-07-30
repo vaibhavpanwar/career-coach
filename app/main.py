@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 setup_logging()
 
-app = FastAPI(title=settings.app_name)
+app = FastAPI(title=settings.app_name, redirect_slashes=False)
 
 app.include_router(auth_router)
 app.include_router(profile_router)

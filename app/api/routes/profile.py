@@ -13,21 +13,21 @@ from app.services.profile import (
 router = APIRouter(prefix="/profile", tags=["profile"])
 
 
-@router.get("/")
+@router.get("")
 def get_profile(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> ProfileResponse:
     return get_profile_service(user_id=user.id, db=db)
 
 
-@router.post("/")
+@router.post("")
 def create_profile(
     data: ProfileRequest, user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> ProfileResponse:
     return create_profile_service(user_id=user.id, data=data, db=db)
 
 
-@router.put("/")
+@router.put("")
 def update_profile(
     data: ProfileUpdateRequest,
     user=Depends(get_current_user),

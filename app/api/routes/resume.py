@@ -15,14 +15,14 @@ from app.services.resume import (
 router = APIRouter(prefix="/resume", tags=["resume"])
 
 
-@router.get("/")
+@router.get("")
 def get_resume(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> ResumeResponse:
     return get_resume_service(user_id=user.id, db=db)
 
 
-@router.post("/")
+@router.post("")
 def create_resume(
     file: UploadFile = File(...),
     user=Depends(get_current_user),
@@ -31,7 +31,7 @@ def create_resume(
     return create_resume_service(user_id=user.id, file=file, db=db)
 
 
-@router.put("/")
+@router.put("")
 def update_resume(
     data: ResumeUpdateRequest,
     user=Depends(get_current_user),

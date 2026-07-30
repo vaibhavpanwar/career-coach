@@ -28,7 +28,7 @@ def fetch_user_jobs(
     return fetch_user_jobs_service(user_id=user.id, db=db)
 
 
-@router.get("/")
+@router.get("")
 def list_user_jobs(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> list[UserJobResponse]:
@@ -54,7 +54,7 @@ def get_user_job(
     return get_user_job_service(job_id=job_id, user_id=user.id, db=db)
 
 
-@router.post("/")
+@router.post("")
 def save_job(
     data: UserJobRequest, user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> UserJobResponse:
