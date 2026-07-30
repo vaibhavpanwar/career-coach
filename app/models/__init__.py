@@ -6,7 +6,7 @@ from app.models.github_repo import GithubRepo
 from app.models.github_commit import GithubCommit
 from app.models.career_memory import CareerMemory
 from app.models.user_job import UserJob
-from app.models.mentor import MentorConversation, MentorConversation
+from app.models.mentor import MentorConversation, MentorMessage
 
 
 __all__ = [
@@ -19,5 +19,5 @@ __all__ = [
     "CareerMemory",
     "UserJob",
     "MentorConversation",
-    "MentorConversation",
+    "MentorMessage",
 ]
