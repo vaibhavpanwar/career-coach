@@ -1,6 +1,6 @@
 # Key Learnings
 
-> Phase 0–8 me kya seekha (short). Plan updates bhi yahan. Baad me practise ke weak points alag section me.
+> Phase 0–9 me kya seekha (short). Plan updates bhi yahan. Baad me practise ke weak points alag section me.
 
 ---
 
@@ -83,11 +83,23 @@
 
 ---
 
-## Plan note (post Phase 8)
+## Phase 9 — AI Mentor (tools / agentic) ✅
 
-- Next = **Mentor + tools** (Phase 9), not upload-first RAG
-- Embeddings / pgvector later as optional `retrieve` tool over resume / README / JD text already in DB
-- See `docs/roadmap.md` Phase 9–10
+- Tool-calling agent ≠ RAG: LLM ↔ tools over **existing DB** (memory, profile, resume, jobs, GitHub)
+- Registry: `TOOL_DEFINITIONS` (LLM menu) + `TOOL_HANDLERS` / `run_tool` (Python execute); soft-fail `{"error": ...}`
+- Agent loop: `tools=` + `max_rounds` (tool cycles, HTTP retry nahi); final text jab `tool_calls` empty
+- Multi-chat MVP: `mentor_conversations` + `mentor_messages`; history load → send message → persist user/assistant (tool turns DB me nahi)
+- `model_validate` response ko schema fields tak filter karta hai; `flush` optional before commit
+- Yeh **agentic tools** hai; **agentic RAG** tab jab Phase 10 me `retrieve_my_context` (embeddings) add ho
+
+---
+
+## Plan note (post Phase 9)
+
+- Phase 9 wrapped — mentor chat + conversations + tools done
+- Next = **Phase 10**: embed existing long text (resume / README / saved JDs) + retrieve tool
+- Upload-first document vault still not core
+- See `docs/roadmap.md` Phase 10+
 
 ---
 
@@ -115,6 +127,7 @@ Abhi skip — jab slow / rate-limit / scale dikhe tab karna:
 - [ ] GitHub routes naming cleanup (`/github/sync`, `/github/repos` consistent)
 - [ ] LinkedIn import (scraper nahi — paste/PDF pehle; alag thin phase)
 - [ ] Consider salaries in job search query
+- [ ] Mentor: truncate history by token budget; delete conversation endpoint
 
 
 ---

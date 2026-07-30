@@ -204,32 +204,34 @@ Search does not auto-save 20 jobs. Evaluate = intentional save + deep LLM match.
 
 ---
 
-# Phase 9 — AI Mentor (tools / agentic)
+# Phase 9 — AI Mentor (tools / agentic) ✅ DONE
 
-> **Plan update:** Classic “upload PDFs → RAG” is **not** the next hero feature.
+> **Plan update:** Classic “upload PDFs → RAG” is **not** the hero of this phase.
 > Career context already lives in resume, GitHub, career memory, and jobs.
-> Mentor answers by **calling tools** over that data (agentic retrieval).
+> Mentor answers by **calling tools** over that data.
+
+## Status
+
+**Wrapped.** Tool-calling mentor + multi-conversation chat shipped.
 
 ## Learn
 
 - Tool calling / function calling
 - Agent loop (LLM → tool → LLM → answer)
-- Context building from existing services
+- Context from existing services (not upload RAG)
+- Conversation + message persistence (MVP, no cursor pagination)
 
-## Deliverables
+## Deliverables (done)
 
-- `POST /mentor/chat` (authenticated)
-- First tools (wire existing services):
-  - `get_career_memory`
-  - `get_profile`
-  - `get_resume_intelligence` (or resume summary)
-  - `list_saved_jobs` / job detail
-- Personalized career Q&A grounded in tool results
+- Mentor agent loop + tool registry
+- Tools: career memory, profile, resume intelligence, saved jobs, GitHub connection/repos/readme
+- Conversations: create/list/get + `POST .../messages` with history
+- Personalized Q&A grounded in tool results
 
-## Out of scope this phase
+## Out of scope (deferred)
 
 - User document-upload Knowledge Base UI
-- pgvector / embeddings (see Phase 10)
+- pgvector / embeddings → **Phase 10**
 - Celery / multi-agent split
 
 ---

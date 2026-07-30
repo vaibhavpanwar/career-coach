@@ -22,15 +22,6 @@ from app.services.mentor import (
 router = APIRouter(prefix="/mentor", tags=["mentor"])
 
 
-@router.post("/chat")
-def mentor_chat_route(
-    data: MentorChatRequest,
-    user=Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> MentorChatResponse:
-    return mentor_chat_service(user_id=user.id, message=data.message, db=db)
-
-
 @router.post("/conversations")
 def create_conversation(
     data: ConversationCreate,
