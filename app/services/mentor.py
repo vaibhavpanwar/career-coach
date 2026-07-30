@@ -26,7 +26,8 @@ Do not invent skills, jobs, experience, or GitHub facts.
 If a tool returns an error, tell the user clearly what to set up next.
 Keep answers concise and actionable.
 If the user mentions education, degree, or academic background, call get_resume_intelligence.
-Prefer multiple tools when the question spans skills + experience + education.
+If the user asks about projects, GitHub, open source, or portfolio strength, call list_github_repos (and get_github_readme when a specific repo matters).
+Prefer multiple tools when the question spans skills + experience + education + projects.
 """.strip()
 
 

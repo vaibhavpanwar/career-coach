@@ -1,14 +1,19 @@
+import json
+from typing import Any, Callable
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Profile, Resume, UserJob
 from app.models.career_memory import CareerMemory
+from app.models.github_connection import GithubConnection
+from app.models.github_repo import GithubRepo
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.profile import ProfileResponse
 from app.schemas.resume_ai import ResumeIntelligence
 from app.schemas.user_job import UserJobResponse
-import json
-from typing import Any, Callable
+
+README_TOOL_MAX_CHARS = 4000
 
 
 def get_career_memory(user_id: int, db: Session) -> dict:
@@ -65,6 +70,90 @@ def get_user_job(user_id: int, db: Session, job_id: int) -> dict:
     if not job:
         return {"error": "Job does not exist"}
     return UserJobResponse.model_validate(job).model_dump(mode="json")
+
+
+def get_github_connection(user_id: int, db: Session) -> dict:
+    row = db.scalar(select(GithubConnection).where(GithubConnection.user_id == user_id))
+    if not row:
+        return {
+            "error": "GitHub is not connected. Ask the user to connect GitHub and sync repos."
+        }
+    return {
+        "connected": True,
+        "github_username": row.github_username,
+        "github_avatar": row.github_avatar,
+    }
+
+
+def list_github_repos(user_id: int, db: Session, limit: int = 15) -> dict:
+    connection = db.scalar(
+        select(GithubConnection).where(GithubConnection.user_id == user_id)
+    )
+    if not connection:
+        return {
+            "error": "GitHub is not connected. Ask the user to connect GitHub and sync repos."
+        }
+
+    limit = max(1, min(int(limit or 15), 30))
+    repos = db.scalars(
+        select(GithubRepo)
+        .where(GithubRepo.user_id == user_id)
+        .order_by(GithubRepo.stars.desc(), GithubRepo.pushed_at.desc().nullslast())
+        .limit(limit)
+    ).all()
+    if not repos:
+        return {
+            "error": "No GitHub repos synced yet. Ask the user to run GitHub sync.",
+            "github_username": connection.github_username,
+        }
+
+    return {
+        "github_username": connection.github_username,
+        "repos": [
+            {
+                "id": r.id,
+                "name": r.name,
+                "full_name": r.full_name,
+                "html_url": r.html_url,
+                "description": r.description,
+                "language": r.language,
+                "languages": r.languages,
+                "stars": r.stars,
+                "forks": r.forks,
+                "pushed_at": r.pushed_at.isoformat() if r.pushed_at else None,
+                "has_readme": bool(r.readme_text),
+            }
+            for r in repos
+        ],
+    }
+
+
+def get_github_readme(user_id: int, db: Session, repo_id: int) -> dict:
+    repo = db.scalar(
+        select(GithubRepo).where(
+            GithubRepo.id == int(repo_id),
+            GithubRepo.user_id == user_id,
+        )
+    )
+    if not repo:
+        return {"error": "GitHub repo not found for this user."}
+    if not repo.readme_text:
+        return {
+            "error": "README not available for this repo.",
+            "repo_id": repo.id,
+            "full_name": repo.full_name,
+        }
+
+    text = repo.readme_text
+    truncated = len(text) > README_TOOL_MAX_CHARS
+    return {
+        "repo_id": repo.id,
+        "full_name": repo.full_name,
+        "html_url": repo.html_url,
+        "language": repo.language,
+        "readme_truncated": truncated,
+        "readme_text": text[:README_TOOL_MAX_CHARS],
+    }
 
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
@@ -134,6 +223,56 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_github_connection",
+            "description": "Check if GitHub is connected and return the GitHub username.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_github_repos",
+            "description": (
+                "List the user's synced GitHub repositories (name, languages, stars, description). "
+                "Use before discussing GitHub projects. Use repo id with get_github_readme for details."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "description": "Max repos to return (default 15, max 30)",
+                    }
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_github_readme",
+            "description": "Get README text for one synced GitHub repo by internal repo id from list_github_repos.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "repo_id": {
+                        "type": "integer",
+                        "description": "Internal github_repos.id from list_github_repos",
+                    }
+                },
+                "required": ["repo_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 
@@ -146,6 +285,15 @@ TOOL_HANDLERS: dict[str, Callable[..., dict]] = {
     "list_user_jobs": lambda user_id, db, **_: list_user_jobs(user_id, db),
     "get_user_job": lambda user_id, db, job_id, **_: get_user_job(
         user_id, db, int(job_id)
+    ),
+    "get_github_connection": lambda user_id, db, **_: get_github_connection(
+        user_id, db
+    ),
+    "list_github_repos": lambda user_id, db, limit=15, **_: list_github_repos(
+        user_id, db, limit=limit
+    ),
+    "get_github_readme": lambda user_id, db, repo_id, **_: get_github_readme(
+        user_id, db, int(repo_id)
     ),
 }
 
