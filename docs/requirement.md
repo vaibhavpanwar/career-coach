@@ -159,20 +159,18 @@ The memory continuously evolves.
 
 ---
 
-3. Knowledge Base
+3. Knowledge / context sources
 
-Stores documents.
+Primary context is **already in the product**, not a separate upload-first vault:
 
-Examples
+- Resume (text + intelligence)
+- GitHub (repos, READMEs, languages, commits)
+- Career Memory (structured)
+- Profile preferences
+- Saved / evaluated jobs + descriptions
 
-- Resume
-- GitHub README files
-- Certificates
-- Notes
-- PDFs
-- Job Descriptions
-
-These documents become searchable using RAG.
+Long text may later be embedded for similarity search (retrieve tool).
+Optional user uploads (certificates, notes) are a thin add-on — not required for v1 Q&A.
 
 ---
 
@@ -180,28 +178,28 @@ These documents become searchable using RAG.
 
 Collects jobs from APIs.
 
-Matches jobs against the candidate profile.
+Ranks listings cheaply (e.g. skill overlap).
 
-Generates
+On Evaluate, generates
 
 - Match Score
 - Missing Skills
 - Suggested Resume Improvements
-- Confidence Score
+- Rationale / summary
 
 ---
 
 5. AI Mentor
 
-The actual conversational assistant.
+The conversational assistant.
 
-Unlike a normal chatbot, every response is based on
+Unlike a normal chatbot, every response is grounded via **tools** over
 
 - Career Memory
 - Resume
 - GitHub
-- Knowledge Base
-- Job Market
+- Jobs / evaluations
+- Optional retrieved chunks of long text
 
 The mentor never answers in isolation.
 

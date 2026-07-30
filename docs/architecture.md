@@ -230,19 +230,31 @@ Job Matching
 
 ---
 
-RAG Layer
+Mentor / Agent Layer
 
 Responsible for
 
-Document Chunking
+Tool calling over existing services
 
-Embeddings
+Career chat / Q&A
 
-Similarity Search
+Orchestrating memory, jobs, resume, GitHub context
 
-Retrieval
+---
 
-Context Building
+Retrieval Layer (optional, after mentor tools)
+
+Responsible for
+
+Chunking **existing** long text (resume, READMEs, saved JDs)
+
+Embeddings + pgvector similarity
+
+`retrieve_my_context` tool for the mentor agent
+
+Not the primary path for structured facts (those stay SQL / career memory).
+
+User “upload any PDF” Knowledge Base is a later add-on, not core.
 
 ---
 
@@ -336,19 +348,21 @@ Always merge intelligently.
 
 Mentor Service
 
-Answers user questions.
+Answers user questions via tool-calling agent.
 
-Uses
+Uses tools over
 
 Career Memory
 
-RAG
+Profile
 
-Current Jobs
+Current / saved Jobs
 
 Resume
 
 GitHub
+
+Optional retrieval (embeddings) for long text
 
 ---
 
@@ -510,13 +524,34 @@ Only messages.
 
 ---
 
-RAG Architecture
+Mentor Agent Flow (preferred)
 
-Document
+User Question
 
 ↓
 
-Parser
+LLM (tool calling)
+
+↓
+
+Tools (examples)
+
+- get_career_memory
+- get_profile
+- get_resume_intelligence
+- list_github_repos / readme
+- search_jobs / list_saved_jobs / evaluate_job
+- retrieve_my_context (optional, Phase 10)
+
+↓
+
+Tool results → final grounded answer
+
+---
+
+Optional retrieval (existing sources only)
+
+Long text already in DB
 
 ↓
 
@@ -528,35 +563,21 @@ Embedding
 
 ↓
 
-Vector Database
+pgvector
 
 ↓
 
-Retriever
+Mentor calls retrieve tool when needed
 
-↓
+Supported auto-sources first
 
-Context Builder
+Resume text
 
-↓
+GitHub READMEs
 
-LLM
+Saved job descriptions
 
-Supported Documents
-
-Resume
-
-README
-
-Certificates
-
-Notes
-
-Books
-
-Job Descriptions
-
-PDFs
+User-uploaded notes / certificates — later, optional
 
 ---
 
@@ -738,65 +759,41 @@ User Question
 
 ↓
 
-Retrieve Career Memory
+Mentor agent (tool loop)
 
 ↓
 
-Retrieve Relevant Documents
+Career Memory / Profile / Resume / GitHub / Jobs tools
 
 ↓
 
-Retrieve Current Jobs
+Optional: vector retrieve on long text
 
 ↓
 
-Build Prompt
-
-↓
-
-LLM
-
-↓
-
-Response
+Response (grounded in tool output)
 
 ---
 
 Future Agent Architecture
 
+Start as one mentor agent + tools (Phase 9).
+
+Later split specialists if needed:
+
 Resume Agent
-
-Responsible for resumes.
-
----
 
 Job Agent
 
-Responsible for jobs.
-
----
-
-Mentor Agent
-
-Responsible for conversations.
-
----
+Mentor Agent (orchestrator)
 
 Learning Agent
 
-Tracks skill progress.
-
----
-
 Interview Agent
-
-Conducts interviews.
-
----
 
 Every agent communicates through the backend.
 
-No agent directly accesses the database.
+Prefer tools/services — no agent directly owns raw SQL sprawl.
 
 Everything goes through Services.
 

@@ -56,18 +56,19 @@ class JobMatchResult(BaseModel):
     )
 
 
-class RankedJob(JSearchJob):
-    """Search result + match (Stateless)"""
+# @TODO-Later --> will address this later with lite llm job matching on recomendation only and will persist on redis rather than db
+# class RankedJob(JSearchJob):
+#     """Search result + match (Stateless)"""
 
-    match_score: int
-    match_summary: str
-    missing_skills: list[str] = Field(default_factory=list)
-    recommendations: list[str] = Field(default_factory=list)
+#     match_score: int
+#     match_summary: str
+#     missing_skills: list[str] = Field(default_factory=list)
+#     recommendations: list[str] = Field(default_factory=list)
 
 
-class RankedJobsResponse(BaseModel):
-    jobs: list[RankedJob] = Field(default_factory=list)
-    query: str | None = None
+# class RankedJobsResponse(BaseModel):
+#     jobs: list[RankedJob] = Field(default_factory=list)
+#     query: str | None = None
 
 
 class UserJobRequest(BaseModel):

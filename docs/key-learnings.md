@@ -1,6 +1,6 @@
 # Key Learnings
 
-> Phase 0–5 me kya seekha (short). Baad me practise ke weak points alag section me.
+> Phase 0–8 me kya seekha (short). Plan updates bhi yahan. Baad me practise ke weak points alag section me.
 
 ---
 
@@ -71,6 +71,23 @@
 - `user_jobs` pipeline: save on action only; `(user_id, external_job_id)` unique; status enum
 - `HttpUrl` → DB: `model_dump(mode="json")`; param name shadowing (`status` vs FastAPI `status`)
 - Duplicate save → 409; `APPLIED` pe `applied_at` set
+
+---
+
+## Phase 8 — Job Matching
+
+- Evaluate = upsert job snapshot + LLM `JobMatchResult` (score, summary, missing_skills, recommendations)
+- Cache: same `external_job_id` pe `evaluated_at` set ho to LLM skip (`force` se re-run)
+- Search pe LLM score mat — skill-overlap se rank; deep score sirf Evaluate pe
+- Pipeline clean: discovery results auto-save mat; compute waste vs clutter tradeoff samajhna
+
+---
+
+## Plan note (post Phase 8)
+
+- Next = **Mentor + tools** (Phase 9), not upload-first RAG
+- Embeddings / pgvector later as optional `retrieve` tool over resume / README / JD text already in DB
+- See `docs/roadmap.md` Phase 9–10
 
 ---
 

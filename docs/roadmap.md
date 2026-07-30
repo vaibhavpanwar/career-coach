@@ -168,16 +168,20 @@ Examples
 
 ## Learn
 
-- Third Party APIs
-- Background Sync
+- Third Party APIs (JSearch / RapidAPI)
+- Upsert / pipeline status (not Celery yet)
 
 ## Deliverables
 
-Connect JSearch
+- Connect JSearch (`/search-v2`)
+- Smart search query from career memory + profile (role, location, experience ±2)
+- Discovery live (no bulk DB store)
+- `user_jobs` only on user action (save / evaluate)
+- List / get / status update pipeline
 
-Store Jobs
+## Note
 
-Update Jobs
+Daily job sync stays Phase 11 (workers). Phase 7 is request-driven.
 
 ---
 
@@ -185,52 +189,68 @@ Update Jobs
 
 ## Learn
 
-- Semantic Matching
-- LLM Evaluation
+- LLM evaluation (structured output)
+- Cheap ranking vs expensive scoring
 
 ## Deliverables
 
-Job Match %
+- `POST /user-jobs/evaluate` — match %, missing skills, recommendations; save + cache
+- Search: skill-overlap **rank** (no LLM score on every listing)
+- Evaluation columns on `user_jobs`
 
-Missing Skills
+## Note
 
-Recommendations
+Search does not auto-save 20 jobs. Evaluate = intentional save + deep LLM match.
 
 ---
 
-# Phase 9 — RAG
+# Phase 9 — AI Mentor (tools / agentic)
+
+> **Plan update:** Classic “upload PDFs → RAG” is **not** the next hero feature.
+> Career context already lives in resume, GitHub, career memory, and jobs.
+> Mentor answers by **calling tools** over that data (agentic retrieval).
+
+## Learn
+
+- Tool calling / function calling
+- Agent loop (LLM → tool → LLM → answer)
+- Context building from existing services
+
+## Deliverables
+
+- `POST /mentor/chat` (authenticated)
+- First tools (wire existing services):
+  - `get_career_memory`
+  - `get_profile`
+  - `get_resume_intelligence` (or resume summary)
+  - `list_saved_jobs` / job detail
+- Personalized career Q&A grounded in tool results
+
+## Out of scope this phase
+
+- User document-upload Knowledge Base UI
+- pgvector / embeddings (see Phase 10)
+- Celery / multi-agent split
+
+---
+
+# Phase 10 — Retrieval over existing sources (optional RAG tool)
 
 ## Learn
 
 - Embeddings
 - pgvector
-- Chunking
-- Retrieval
+- Chunking long text already in DB
 
 ## Deliverables
 
-Upload Documents
+- Auto-chunk / embed: resume text, GitHub READMEs, saved job descriptions
+- Mentor tool: `retrieve_my_context(query)` (similarity search)
+- Optional later: user-uploaded notes / certificates (thin add-on)
 
-Ask Questions
+## Note
 
-Retrieve Context
-
----
-
-# Phase 10 — AI Mentor
-
-## Learn
-
-- Context Building
-- Prompt Templates
-
-## Deliverables
-
-Career Chat
-
-Personalized Advice
-
-Learning Recommendations
+This is **not** “replace tools with RAG”. Embeddings are one more tool when long prose must be searched. Structured facts stay on SQL / career memory tools.
 
 ---
 
@@ -246,30 +266,30 @@ Learning Recommendations
 
 Daily
 
-GitHub Sync
-
-Job Sync
-
-Career Memory Update
+- GitHub Sync
+- Job Sync (refresh discovery cache if needed)
+- Career Memory Update
+- Embedding refresh (if Phase 10 done)
 
 ---
 
-# Phase 12 — Agents
+# Phase 12 — Multi-agent polish
 
 ## Learn
 
-- Tool Calling
-- Agent Architecture
+- Agent architecture (specialists)
+- Clear tool boundaries
 
 ## Deliverables
 
-Resume Agent
+Specialize the Phase 9 mentor into optional agents:
 
-Job Agent
+- Resume Agent
+- Job Agent
+- Mentor Agent (orchestrator)
+- Learning Agent
 
-Mentor Agent
-
-Learning Agent
+Phase 9 already introduces tool calling; this phase scales it.
 
 ---
 
@@ -293,6 +313,26 @@ This is the first phase where we containerize. Until then, develop and run every
 
 ---
 
+# Product call flow (post Phase 8)
+
+```text
+Job listing (done)
+  GET  /user-jobs/search     → JSearch + skill rank
+  POST /user-jobs/evaluate   → LLM match + DB cache
+  CRUD pipeline              → save / status
+
+Career Q&A / guidance (Phase 9+)
+  POST /mentor/chat
+        ↓
+  Agent + tools → memory, profile, resume, github, jobs
+        ↓
+  (+ Phase 10) retrieve_chunks for long text
+        ↓
+  Grounded answer
+```
+
+---
+
 # Success Criteria
 
 The project should demonstrate
@@ -309,11 +349,11 @@ The project should demonstrate
 
 ✓ OAuth
 
-✓ AI
+✓ AI (structured + mentor tools)
 
-✓ RAG
+✓ Tool-calling agent (mentor)
 
-✓ Agents
+✓ Optional retrieval / pgvector over **existing** sources (not upload-first RAG)
 
 ✓ Background Workers
 

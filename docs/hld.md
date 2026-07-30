@@ -56,7 +56,7 @@ Every recommendation is generated using that memory.
 
         │             │              │
 
-     Job Search      RAG         AI Mentor
+     Job Search   Mentor+Tools   Retrieval (opt)
 
         │             │              │
 
@@ -104,20 +104,17 @@ Career Memory continuously evolves.
 
 ---
 
-## Knowledge Base
+## Context sources (not upload-first RAG)
 
-Stores unstructured information.
-
-Examples
+Unstructured / semi-structured context already ingested:
 
 - Resume
 - GitHub README
-- Certificates
-- PDFs
-- Notes
-- Job Descriptions
+- Saved job descriptions
+- (Later optional) certificates, notes
 
-This data is searchable using RAG.
+Mentor primarily uses **tools** over services/DB.
+Optional embeddings retrieve long text when needed.
 
 ---
 
@@ -125,7 +122,7 @@ This data is searchable using RAG.
 
 Collects relevant jobs.
 
-Analyzes every job.
+Ranks listings; deep-analyzes on Evaluate.
 
 Generates
 
@@ -137,12 +134,12 @@ Generates
 
 ## AI Mentor
 
-Uses
+Uses tool calling over
 
 - Career Memory
-- Knowledge Base
-- Current Market
-- Job Data
+- Resume / GitHub
+- Job data / evaluations
+- Optional vector retrieve
 
 to answer career questions.
 
@@ -189,11 +186,7 @@ Career Memory Update
 
 ↓
 
-Embeddings
-
-↓
-
-Knowledge Base
+Mentor tools (+ optional embeddings retrieve)
 
 ↓
 
@@ -231,9 +224,31 @@ Stored in PostgreSQL
 
 ---
 
-# RAG Pipeline
+# Mentor Pipeline (tools first)
 
-Document
+User Question
+
+↓
+
+Agent + tool calling
+
+↓
+
+Career Memory / Resume / GitHub / Jobs tools
+
+↓
+
+Optional: retrieve chunks (embeddings)
+
+↓
+
+Personalized Advice
+
+---
+
+# Optional retrieval pipeline (existing sources)
+
+Long text already in DB (resume, README, saved JD)
 
 ↓
 
@@ -245,19 +260,13 @@ Embeddings
 
 ↓
 
-Vector Database
+pgvector
 
 ↓
 
-Retriever
+retrieve tool → mentor
 
-↓
-
-Context
-
-↓
-
-LLM
+(Upload-first document vault is not required for v1.)
 
 ---
 
@@ -271,7 +280,7 @@ Job Description
 
 ↓
 
-AI Matching
+AI Matching (on Evaluate)
 
 ↓
 
@@ -284,32 +293,6 @@ Missing Skills
 ↓
 
 Recommendations
-
----
-
-# Mentor Pipeline
-
-User Question
-
-↓
-
-Career Memory
-
-↓
-
-Relevant Documents
-
-↓
-
-Relevant Jobs
-
-↓
-
-LLM
-
-↓
-
-Personalized Advice
 
 ---
 
@@ -370,13 +353,9 @@ This project is primarily built to learn
 
 - OAuth
 
-- RAG
+- Tool Calling / Agents
 
-- Vector Databases
-
-- AI Agents
-
-- Tool Calling
+- Optional pgvector retrieval
 
 - LLM Engineering
 
