@@ -61,7 +61,7 @@ def sync_repos(user_id: int, db: Session) -> dict:
         )
 
     remote_repos = list_repos(access_token=gh_connection.access_token)
-    synced_repos = 1
+    synced_repos = 0
     synced_commits = 0
     token = gh_connection.access_token
 
@@ -81,6 +81,9 @@ def sync_repos(user_id: int, db: Session) -> dict:
                 existing = GithubRepo(
                     user_id=user_id,
                     github_repo_id=github_repo_id,
+                    name=repo["name"],
+                    full_name=repo["full_name"],
+                    html_url=repo["html_url"],
                 )
                 db.add(existing)
                 db.flush()
