@@ -1,11 +1,19 @@
 import json
 
+from fastapi import HTTPException, status
 from openai import OpenAI
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.helpers.mentor_tools import TOOL_DEFINITIONS, run_tool
-from app.schemas.mentor import MentorChatResponse
+from app.models.mentor import MentorConversation
+from app.schemas.mentor import (
+    ConversationCreate,
+    ConversationDetailResponse,
+    ConversationResponse,
+    MentorChatResponse,
+)
 
 SYSTEM = """
 You are an AI career mentor for a software engineer.
@@ -68,3 +76,36 @@ def chat(
         reply="Tool-call limit reached. Try a more specific question.",
         tools_used=tools_used,
     )
+
+
+def create_conversation(
+    user_id: int, data: ConversationCreate, db: Session
+) -> ConversationResponse:
+    conv = MentorConversation(user_id=user_id, title=data.title or "New chat")
+    db.add(conv)
+    db.commit()
+    db.refresh(conv)
+    return ConversationResponse.model_validate(conv)
+
+
+def list_conversations(user_id: int, db: Session) -> list[ConversationResponse]:
+    rows = db.scalars(
+        select(MentorConversation)
+        .where(MentorConversation.user_id == user_id)
+        .order_by(MentorConversation.updated_at.desc())
+    ).all()
+    return [ConversationResponse.model_validate(r) for r in rows]
+
+
+def get_conversation(
+    conversation_id: int, user_id: int, db: Session
+) -> ConversationDetailResponse:
+    conv = db.scalar(
+        select(MentorConversation).where(
+            MentorConversation.id == conversation_id,
+            MentorConversation.user_id == user_id,
+        )
+    )
+    if not conv:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    return ConversationDetailResponse.model_validate(conv)
