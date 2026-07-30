@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.models.github_connection import GithubConnection
     from app.models.github_repo import GithubRepo
     from app.models.user_job import UserJob
+    from app.models.mentor import MentorConversation
 
 
 class User(Base):
@@ -46,5 +47,8 @@ class User(Base):
         uselist=False,
     )
     jobs: Mapped[list["UserJob"]] = relationship(
+        back_populates="user",
+    )
+    mentor_conversations: Mapped[list["MentorConversation"]] = relationship(
         back_populates="user",
     )
