@@ -46,7 +46,7 @@ def list_conversations(
     return list_conversations_service(user_id=user.id, db=db)
 
 
-@router.post("/conversations/{conversation_id}")
+@router.get("/conversations/{conversation_id}")
 def get_conversation(
     conversation_id: int,
     user=Depends(get_current_user),
