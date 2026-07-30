@@ -9,12 +9,14 @@ from app.schemas.mentor import (
     ConversationResponse,
     MentorChatRequest,
     MentorChatResponse,
+    MessageResponse,
 )
 from app.services.mentor import (
     chat as mentor_chat_service,
     create_conversation as create_conversation_service,
     list_conversations as list_conversations_service,
     get_conversation as get_conversation_service,
+    send_message as send_message_service,
 )
 
 router = APIRouter(prefix="/mentor", tags=["mentor"])
@@ -54,4 +56,19 @@ def get_conversation(
 ) -> ConversationDetailResponse:
     return get_conversation_service(
         user_id=user.id, conversation_id=conversation_id, db=db
+    )
+
+
+@router.post("/conversations/{conversation_id}/messages")
+def send_message(
+    conversation_id: int,
+    data: MentorChatRequest,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    return send_message_service(
+        conversation_id=conversation_id,
+        user_id=user.id,
+        message=data.message,
+        db=db,
     )

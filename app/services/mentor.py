@@ -4,6 +4,10 @@ from fastapi import HTTPException, status
 from openai import OpenAI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
+
+from app.models.mentor import MentorMessage, MessageRole
+from app.schemas.mentor import MessageResponse
 
 from app.core.config import settings
 from app.helpers.mentor_tools import TOOL_DEFINITIONS, run_tool
@@ -31,6 +35,7 @@ def chat(
     message: str,
     db: Session,
     *,
+    history: list[dict] | None = None,
     max_rounds: int = 5,
 ) -> MentorChatResponse:
     client = OpenAI(
@@ -39,8 +44,11 @@ def chat(
     )
     messages: list[dict] = [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": message},
     ]
+    if history:
+        messages.extend(history)
+    messages.append({"role": "user", "content": message})
+
     tools_used: list[str] = []
 
     for _ in range(max_rounds):
@@ -76,6 +84,55 @@ def chat(
         reply="Tool-call limit reached. Try a more specific question.",
         tools_used=tools_used,
     )
+
+
+def send_message(
+    conversation_id: int,
+    user_id: int,
+    message: str,
+    db: Session,
+) -> MessageResponse:
+    conv = db.scalar(
+        select(MentorConversation).where(
+            MentorConversation.id == conversation_id,
+            MentorConversation.user_id == user_id,
+        )
+    )
+    if not conv:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+    # history for LLM
+    history = [
+        {"role": m.role.value, "content": m.content}
+        for m in conv.messages  # ordered by model relationship
+    ]
+
+    user_msg = MentorMessage(
+        conversation_id=conv.id,
+        role=MessageRole.USER,
+        content=message,
+    )
+    db.add(user_msg)
+    db.flush()
+
+    result = chat(user_id=user_id, message=message, db=db, history=history)
+
+    assistant_msg = MentorMessage(
+        conversation_id=conv.id,
+        role=MessageRole.ASSISTANT,
+        content=result.reply,
+        tools_used=result.tools_used or None,
+    )
+    db.add(assistant_msg)
+    conv.updated_at = datetime.now(timezone.utc)
+
+    # optional: fset chat name on first message
+    if conv.title in (None, "New chat") and message.strip():
+        conv.title = message.strip()[:80]
+
+    db.commit()
+    db.refresh(assistant_msg)
+    return MessageResponse.model_validate(assistant_msg)
 
 
 def create_conversation(
