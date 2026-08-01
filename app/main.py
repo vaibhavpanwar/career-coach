@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.auth import router as auth_router
@@ -12,6 +12,8 @@ from app.api.routes.career_memory import router as career_memory_router
 from app.api.routes.user_job import router as user_job_router
 from app.api.routes.mentor import router as mentor_router
 from app.core.config import settings
+from app.core.context import set_request_id
+from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -20,9 +22,21 @@ setup_logging()
 
 app = FastAPI(title=settings.app_name, redirect_slashes=False)
 
+
+register_exception_handlers(app)
+
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    request_id = set_request_id(request.headers.get("X-Request-ID"))
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
