@@ -1,4 +1,4 @@
-from pydantic import field_validator, model_validator
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     app_name: str = "AI Career Mentor"
     app_env: str = "development"
     debug: bool = True
+
+    allowed_origins: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:5731",
+    ]
 
     jwt_secret_key: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
@@ -34,15 +39,6 @@ class Settings(BaseSettings):
     github_redirect_uri: str = "http://127.0.0.1:8000/github/callback"
 
     jsearch_api_key: str
-
-    allowed_origins: str = "http://localhost:3000,http://localhost:5731"
-
-    @field_validator("allowed_origins", mode="before")
-    @classmethod
-    def _split_origins(cls, v: object) -> object:
-        if isinstance(v, str):
-            return [o.strip() for o in v.split(",") if o.strip()]
-        return v
 
     @property
     def is_production(self) -> bool:
