@@ -76,7 +76,7 @@ def build_career_memory(user_id: int, force: bool, db: Session) -> CareerMemoryR
         result = extract_structured(
             messages=messages,
             response_model=CareerMemoryResponse,
-            feature=AiFeatures.BUIlD_CAREER_MEMORY,
+            feature=AiFeatures.BUILD_CAREER_MEMORY,
             prompt_version=CAREER_MEMORY.version,
             user_id=user_id,
         )
