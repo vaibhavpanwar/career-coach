@@ -1,11 +1,10 @@
-import json
-
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.helpers.ai import extract_structured
 from app.models import CareerMemory, Profile, Resume
+from app.prompts.prompts import CAREER_MEMORY, career_memory_user
 from app.schemas.career_memory import CareerMemoryFullResponse, CareerMemoryResponse
 from app.services.github_repo import list_user_repos
 
@@ -67,29 +66,9 @@ def build_career_memory(user_id: int, force: bool, db: Session) -> CareerMemoryR
         "github_repos": _repos_payload(user_repos),
     }
 
-    SYSTEM_PROMPT = """
-        You are a data extraction engine that builds Career Memory by MERGING profile, resume, and GitHub data.
-        You are NOT a career advisor.
-
-        Rules:
-        - Use ONLY facts present in the sources.
-        - Merge duplicates (e.g. skill in resume + GitHub language).
-        - strengths / weaknesses / goals / growth_areas: only if clearly supported; else empty list.
-        - Do NOT invent employers, skills, or achievements.
-        - Do NOT write markdown, recommendations, or explanations.
-        - Return data matching the schema exactly.
-        """.strip()
-
-    USER_PROMPT = f"""
-        Build career memory from these sources (JSON).
-        Respond with structured data only. No prose.
-
-        {json.dumps(sources, ensure_ascii=False, indent=2, default=str)}
-        """.strip()
-
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": USER_PROMPT},
+        {"role": "system", "content": CAREER_MEMORY.system},
+        {"role": "user", "content": career_memory_user(sources)},
     ]
 
     try:

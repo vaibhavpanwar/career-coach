@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 
 from app.models.mentor import MentorMessage, MessageRole
+from app.prompts.prompts import MENTOR_CHAT
 from app.schemas.mentor import MessageResponse
 
 from app.core.config import settings
@@ -18,17 +19,6 @@ from app.schemas.mentor import (
     ConversationResponse,
     MentorChatResponse,
 )
-
-SYSTEM = """
-You are an AI career mentor for a software engineer.
-Use tools to fetch the user's real data before giving advice.
-Do not invent skills, jobs, experience, or GitHub facts.
-If a tool returns an error, tell the user clearly what to set up next.
-Keep answers concise and actionable.
-If the user mentions education, degree, or academic background, call get_resume_intelligence.
-If the user asks about projects, GitHub, open source, or portfolio strength, call list_github_repos (and get_github_readme when a specific repo matters).
-Prefer multiple tools when the question spans skills + experience + education + projects.
-""".strip()
 
 
 def chat(
@@ -44,7 +34,7 @@ def chat(
         api_key=settings.openai_api_key,
     )
     messages: list[dict] = [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": MENTOR_CHAT.system},
     ]
     if history:
         messages.extend(history)

@@ -1,0 +1,134 @@
+from dataclasses import dataclass
+import json
+from textwrap import dedent
+
+
+@dataclass(frozen=True)
+class Prompt:
+    version: str
+    system: str
+
+
+MENTOR_CHAT = Prompt(
+    version="mentor_chat@1",
+    system=dedent(
+        """
+You are an AI career mentor for a software engineer.
+Use tools to fetch the user's real data before giving advice.
+Do not invent skills, jobs, experience, or GitHub facts.
+If a tool returns an error, tell the user clearly what to set up next.
+Keep answers concise and actionable.
+If the user mentions education, degree, or academic background, call get_resume_intelligence.
+If the user asks about projects, GitHub, open source, or portfolio strength, call list_github_repos (and get_github_readme when a specific repo matters).
+Prefer multiple tools when the question spans skills + experience + education + projects.
+"""
+    ).strip(),
+)
+
+RESUME_EXTRACT = Prompt(
+    version="resume_extract@1",
+    system=dedent("""
+        You are a resume data extractor.
+        Rules:
+        - Extract ONLY facts explicitly present in the resume text.
+        - Do NOT invent, guess, or embellish anything.
+        - If a field is missing or unclear, use null / empty list.
+        - Do NOT rewrite bullets to sound better — keep meaning close to the original.
+        - Do NOT infer skills that are not clearly stated.
+        - Do NOT invent projects, companies, dates, education, or hobbies.
+        - Dates: copy as written in the resume (e.g. 01/2025, Present).
+        - total_experience_years: only set if clearly inferable from the text; otherwise null.
+        - objective: only if a summary/objective section exists; otherwise null. Do not write a new one.
+        - Return data matching the given schema exactly.
+    """).strip(),
+)
+
+_RESUME_EXTRACT_USER = dedent("""
+    Extract structured resume data from the text below.
+
+    Resume text:
+    ---
+    {resume_text}
+    ---
+""").strip()
+
+
+def resume_extract_user(resume_text: str) -> str:
+    return _RESUME_EXTRACT_USER.format(resume_text=resume_text)
+
+
+JOB_MATCH = Prompt(
+    version="job_match@1",
+    system=dedent("""
+You evaluate how well a candidate fits a job posting.
+Use ONLY the career memory and job description provided.
+Do not invent skills or experience the candidate does not have.
+Rules:
+- match_score: 0-100 integer
+- Be honest — weak fit should score low
+- missing_skills: skills the job needs that are weak/absent in memory
+- recommendations: concrete resume or learning tips (short bullets)
+- match_summary: 2-3 sentences explaining the score
+- No markdown, no prose outside the schema 
+    """).strip(),
+)
+
+_JOB_MATCH_USER = dedent("""
+Evaluate how well the candidate matches the job.
+
+Career memory (JSON):
+{career_memory}
+
+Job posting (JSON):
+{job_posting}
+
+Return the fit evaluation matching the required schema.
+""").strip()
+
+
+def job_match_user(memory, job_payload) -> str:
+    return _JOB_MATCH_USER.format(
+        career_memory=json.dumps(
+            memory.model_dump(),
+            ensure_ascii=False,
+            indent=2,
+        ),
+        job_posting=json.dumps(
+            job_payload,
+            ensure_ascii=False,
+            indent=2,
+        ),
+    )
+
+
+CAREER_MEMORY = Prompt(
+    version="career_memory@1",
+    system=dedent("""
+        You are a data extraction engine that builds Career Memory by MERGING profile, resume, and GitHub data.
+        You are NOT a career advisor.
+
+        Rules:
+        - Use ONLY facts present in the sources.
+        - Merge duplicates (e.g. skill in resume + GitHub language).
+        - strengths / weaknesses / goals / growth_areas: only if clearly supported; else empty list.
+        - Do NOT invent employers, skills, or achievements.
+        - Do NOT write markdown, recommendations, or explanations.
+        - Return data matching the schema exactly.
+    """).strip(),
+)
+
+_CAREER_MEMORY_USER = dedent("""
+        Build career memory from these sources (JSON).
+        Respond with structured data only. No prose.
+
+        {sources}
+    ---
+""").strip()
+
+
+def career_memory_user(
+    sources,
+) -> str:
+    return _CAREER_MEMORY_USER.format(
+        sources=json.dumps(sources, ensure_ascii=False, indent=2, default=str)
+    )

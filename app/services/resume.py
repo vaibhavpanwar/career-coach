@@ -6,6 +6,7 @@ from app.helpers.ai import extract_structured
 from app.helpers.cloudinary_upload import upload_resume_pdf_bytes
 from app.helpers.pdf import extract_pdf_text_from_bytes
 from app.models import Resume
+from app.prompts.prompts import RESUME_EXTRACT, resume_extract_user
 from app.schemas.resume import ResumeResponse, ResumeUpdateRequest
 from app.schemas.resume_ai import ResumeIntelligence
 
@@ -96,33 +97,12 @@ def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence
         )
     if not force and resume.intelligence:
         return ResumeIntelligence.model_validate(resume.intelligence)
-    SYSTEM_PROMPT = """
-    You are a resume data extractor.
-    Rules:
-    - Extract ONLY facts explicitly present in the resume text.
-    - Do NOT invent, guess, or embellish anything.
-    - If a field is missing or unclear, use null / empty list.
-    - Do NOT rewrite bullets to sound better — keep meaning close to the original.
-    - Do NOT infer skills that are not clearly stated.
-    - Do NOT invent projects, companies, dates, education, or hobbies.
-    - Dates: copy as written in the resume (e.g. 01/2025, Present).
-    - total_experience_years: only set if clearly inferable from the text; otherwise null.
-    - objective: only if a summary/objective section exists; otherwise null. Do not write a new one.
-    - Return data matching the given schema exactly.
-    """
-
-    USER_PROMPT = f"""
-    Extract structured resume data from the text below.
-    Resume text:
-    ---
-    {resume.extracted_text}
-    ---
-    
-
-    """
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": USER_PROMPT},
+        {"role": "system", "content": RESUME_EXTRACT.system},
+        {
+            "role": "user",
+            "content": resume_extract_user(resume_text=resume.extracted_text),
+        },
     ]
 
     try:
