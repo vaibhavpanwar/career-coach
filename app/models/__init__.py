@@ -1,3 +1,4 @@
+from app.models.llm_call import LLMCall, LLMCallPayload
 from app.models.profile import Profile
 from app.models.user import User
 from app.models.resume import Resume
@@ -20,4 +21,6 @@ __all__ = [
     "UserJob",
     "MentorConversation",
     "MentorMessage",
+    "LLMCall",
+    "LLMCallPayload",
 ]

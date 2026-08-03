@@ -2,6 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.constants import AiFeatures
 from app.helpers.ai import extract_structured
 from app.models import CareerMemory, Profile, Resume
 from app.prompts.prompts import CAREER_MEMORY, career_memory_user
@@ -75,6 +76,9 @@ def build_career_memory(user_id: int, force: bool, db: Session) -> CareerMemoryR
         result = extract_structured(
             messages=messages,
             response_model=CareerMemoryResponse,
+            feature=AiFeatures.BUIlD_CAREER_MEMORY,
+            prompt_version=CAREER_MEMORY.version,
+            user_id=user_id,
         )
 
         if career_mem is None:

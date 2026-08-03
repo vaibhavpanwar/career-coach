@@ -1,14 +1,13 @@
+from app.core.constants import AiFeatures
 from app.helpers.ai import extract_structured
 from app.prompts.prompts import JOB_MATCH, job_match_user
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import JobMatchResult
 
 
-SYSTEM_PROMPT = JOB_MATCH.system
-
-
 def evaluate_job_match(
     memory: CareerMemoryResponse,
+    user_id: int,
     *,
     title: str,
     description: str | None,
@@ -23,8 +22,14 @@ def evaluate_job_match(
     }
 
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": JOB_MATCH.system},
         {"role": "user", "content": job_match_user(memory, job_payload)},
     ]
 
-    return extract_structured(messages=messages, response_model=JobMatchResult)
+    return extract_structured(
+        messages=messages,
+        response_model=JobMatchResult,
+        prompt_version=JOB_MATCH.version,
+        feature=AiFeatures.EVALUATE_JOB,
+        user_id=user_id,
+    )

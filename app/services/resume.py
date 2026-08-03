@@ -2,6 +2,7 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.constants import AiFeatures
 from app.helpers.ai import extract_structured
 from app.helpers.cloudinary_upload import upload_resume_pdf_bytes
 from app.helpers.pdf import extract_pdf_text_from_bytes
@@ -106,7 +107,13 @@ def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence
     ]
 
     try:
-        res = extract_structured(messages=messages, response_model=ResumeIntelligence)
+        res = extract_structured(
+            messages=messages,
+            response_model=ResumeIntelligence,
+            feature=AiFeatures.RESUME_EXTRACT,
+            user_id=user_id,
+            prompt_version=RESUME_EXTRACT.version,
+        )
         resume.intelligence = res.model_dump(mode="json")
 
         db.commit()

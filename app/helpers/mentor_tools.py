@@ -3,17 +3,30 @@ from typing import Any, Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from enum import StrEnum
 
 from app.models import Profile, Resume, UserJob
 from app.models.career_memory import CareerMemory
 from app.models.github_connection import GithubConnection
 from app.models.github_repo import GithubRepo
+from app.prompts.prompts import JOB_MATCH
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.profile import ProfileResponse
 from app.schemas.resume_ai import ResumeIntelligence
 from app.schemas.user_job import UserJobResponse
 
 README_TOOL_MAX_CHARS = 4000
+
+
+class ToolName(StrEnum):
+    GET_CAREER_MEMORY = "get_career_memory"
+    GET_PROFILE = "get_profile"
+    GET_RESUME_INTELLIGENCE = "get_resume_intelligence"
+    LIST_USER_JOBS = "list_user_jobs"
+    GET_USER_JOB = "get_user_job"
+    GET_GITHUB_CONNECTION = "get_github_connection"
+    LIST_GITHUB_REPOS = "list_github_repos"
+    GET_GITHUB_README = "get_github_readme"
 
 
 def get_career_memory(user_id: int, db: Session) -> dict:
@@ -160,7 +173,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "get_career_memory",
+            "name": ToolName.GET_CAREER_MEMORY,
             "description": "Get the user's career memory: skills, goals, strengths, weaknesses, recommended roles.",
             "parameters": {
                 "type": "object",
@@ -172,7 +185,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "get_profile",
+            "name": ToolName.GET_PROFILE,
             "description": "Get profile preferences: current role, experience years, preferred locations, salary.",
             "parameters": {
                 "type": "object",
@@ -184,7 +197,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "get_resume_intelligence",
+            "name": ToolName.GET_RESUME_INTELLIGENCE,
             "description": "Get structured resume analysis extracted by AI.",
             "parameters": {
                 "type": "object",
@@ -196,7 +209,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "list_user_jobs",
+            "name": ToolName.LIST_USER_JOBS,
             "description": "List the user's saved/pipeline jobs with status and match scores if evaluated.",
             "parameters": {
                 "type": "object",
@@ -208,7 +221,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "get_user_job",
+            "name": ToolName.GET_USER_JOB,
             "description": "Get one saved job by its id, including evaluation fields if present.",
             "parameters": {
                 "type": "object",
@@ -226,7 +239,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "get_github_connection",
+            "name": ToolName.GET_GITHUB_CONNECTION,
             "description": "Check if GitHub is connected and return the GitHub username.",
             "parameters": {
                 "type": "object",
@@ -238,7 +251,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "list_github_repos",
+            "name": ToolName.LIST_GITHUB_REPOS,
             "description": (
                 "List the user's synced GitHub repositories (name, languages, stars, description). "
                 "Use before discussing GitHub projects. Use repo id with get_github_readme for details."
@@ -258,7 +271,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "get_github_readme",
+            "name": ToolName.GET_GITHUB_README,
             "description": "Get README text for one synced GitHub repo by internal repo id from list_github_repos.",
             "parameters": {
                 "type": "object",
@@ -277,22 +290,22 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
 
 
 TOOL_HANDLERS: dict[str, Callable[..., dict]] = {
-    "get_career_memory": lambda user_id, db, **_: get_career_memory(user_id, db),
-    "get_profile": lambda user_id, db, **_: get_profile(user_id, db),
-    "get_resume_intelligence": lambda user_id, db, **_: get_resume_intelligence(
+    ToolName.GET_CAREER_MEMORY: lambda user_id, db, **_: get_career_memory(user_id, db),
+    ToolName.GET_PROFILE: lambda user_id, db, **_: get_profile(user_id, db),
+    ToolName.GET_RESUME_INTELLIGENCE: lambda user_id, db, **_: get_resume_intelligence(
         user_id, db
     ),
-    "list_user_jobs": lambda user_id, db, **_: list_user_jobs(user_id, db),
-    "get_user_job": lambda user_id, db, job_id, **_: get_user_job(
+    ToolName.LIST_USER_JOBS: lambda user_id, db, **_: list_user_jobs(user_id, db),
+    ToolName.GET_USER_JOB: lambda user_id, db, job_id, **_: get_user_job(
         user_id, db, int(job_id)
     ),
-    "get_github_connection": lambda user_id, db, **_: get_github_connection(
+    ToolName.GET_GITHUB_CONNECTION: lambda user_id, db, **_: get_github_connection(
         user_id, db
     ),
-    "list_github_repos": lambda user_id, db, limit=15, **_: list_github_repos(
+    ToolName.LIST_GITHUB_REPOS: lambda user_id, db, limit=15, **_: list_github_repos(
         user_id, db, limit=limit
     ),
-    "get_github_readme": lambda user_id, db, repo_id, **_: get_github_readme(
+    ToolName.GET_GITHUB_README: lambda user_id, db, repo_id, **_: get_github_readme(
         user_id, db, int(repo_id)
     ),
 }
@@ -302,7 +315,15 @@ def run_tool(
     name: str, user_id: int, db: Session, arguments: dict | None = None
 ) -> str:
     """Execute a tool by name; return JSON string for the LLM."""
-    handler = TOOL_HANDLERS.get(name)
+    # Accept both enum and string for name for maximum compatibility
+    tool_key = name
+    if isinstance(tool_key, str):
+        try:
+            tool_key = ToolName(tool_key)
+        except ValueError:
+            return json.dumps({"error": f"Unknown tool: {name}"})
+
+    handler = TOOL_HANDLERS.get(tool_key)
     if not handler:
         return json.dumps({"error": f"Unknown tool: {name}"})
     try:

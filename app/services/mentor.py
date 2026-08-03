@@ -1,4 +1,5 @@
 import json
+import time
 
 from fastapi import HTTPException, status
 from openai import OpenAI
@@ -6,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 
+from app.core.constants import AiFeatures
 from app.models.mentor import MentorMessage, MessageRole
 from app.prompts.prompts import MENTOR_CHAT
 from app.schemas.mentor import MessageResponse
@@ -19,6 +21,7 @@ from app.schemas.mentor import (
     ConversationResponse,
     MentorChatResponse,
 )
+from app.services.llm_ledger import record_llm_call
 
 
 def chat(
@@ -43,12 +46,38 @@ def chat(
     tools_used: list[str] = []
 
     for _ in range(max_rounds):
-        resp = client.chat.completions.create(
-            model=settings.openai_model,
-            messages=messages,
-            tools=TOOL_DEFINITIONS,
-            tool_choice="auto",
-        )
+        model = settings.openai_model
+        started = time.perf_counter()
+        resp = None
+        error: Exception | None = None
+
+        try:
+            resp = client.chat.completions.create(
+                model=settings.openai_model,
+                messages=messages,
+                tools=TOOL_DEFINITIONS,
+                tool_choice="auto",
+            )
+        except Exception as exc:
+            error = exc
+            raise
+        finally:
+            usage = getattr(resp, "usage", None) if resp else None
+            record_llm_call(
+                feature=AiFeatures.MENTOR_CHAT,
+                model=model,
+                prompt_version=MENTOR_CHAT.version,
+                user_id=user_id,
+                messages=messages,
+                response=resp.choices[0].message.model_dump(exclude_none=True)
+                if resp
+                else None,
+                prompt_tokens=getattr(usage, "prompt_tokens", None),
+                completion_tokens=getattr(usage, "completion_tokens", None),
+                latency_ms=int((time.perf_counter() - started) * 1000),
+                error=error,
+            )
+
         msg = resp.choices[0].message
         messages.append(msg.model_dump(exclude_none=True))
 

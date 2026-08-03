@@ -118,10 +118,11 @@ CAREER_MEMORY = Prompt(
 )
 
 _CAREER_MEMORY_USER = dedent("""
-        Build career memory from these sources (JSON).
-        Respond with structured data only. No prose.
+    Build career memory from these sources (JSON).
+    Respond with structured data only. No prose.
 
-        {sources}
+    ---
+    {sources}
     ---
 """).strip()
 

@@ -167,6 +167,7 @@ def evaluate_job(
         description=data.description or (job.description if job else None),
         employer_name=data.employer_name,
         location=data.location,
+        user_id=user_id,
     )
 
     payload = data.model_dump(mode="json")
