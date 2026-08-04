@@ -7,16 +7,7 @@ from app.schemas.profile import ProfileRequest, ProfileResponse, ProfileUpdateRe
 
 
 def _to_response(profile: Profile) -> ProfileResponse:
-    return ProfileResponse(
-        id=profile.id,
-        user_id=profile.user_id,
-        full_name=profile.full_name,
-        experience_years=profile.experience_years,
-        current_role=profile.current_role,
-        preferred_roles=profile.preferred_roles,
-        preferred_locations=profile.preferred_locations,
-        salary_expectation=profile.salary_expectation,
-    )
+    return ProfileResponse.model_validate(profile)
 
 
 def update_profile(
@@ -43,15 +34,7 @@ def create_profile(user_id: int, data: ProfileRequest, db: Session):
             status.HTTP_400_BAD_REQUEST,
             detail="Profile already exists for user, try updating",
         )
-    profile = Profile(
-        full_name=data.full_name,
-        experience_years=data.experience_years,
-        current_role=data.current_role,
-        preferred_roles=data.preferred_roles,
-        preferred_locations=data.preferred_locations,
-        salary_expectation=data.salary_expectation,
-        user_id=user_id,
-    )
+    profile = Profile(user_id=user_id, **data.model_dump())
 
     db.add(profile)
     db.commit()
