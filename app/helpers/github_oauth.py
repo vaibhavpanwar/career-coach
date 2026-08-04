@@ -48,7 +48,7 @@ def exchange_code_for_token(code: str) -> str:
             or payload.get("error")
             or "Failed to exchange GitHub code",
         )
-    return access_token
+    return access_token, payload.get("scope")
 
 
 def fetch_github_user(access_token: str) -> dict:

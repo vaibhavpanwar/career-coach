@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -63,11 +63,12 @@ def sync_repos(user_id: int, db: Session) -> dict:
 
     token = get_github_access_token(gh_connection)
 
-    remote_repos = list_repos(access_token=token)
     synced_repos = 0
     synced_commits = 0
 
     try:
+        remote_repos = list_repos(access_token=token)
+
         for repo in remote_repos:
             github_repo_id = repo["id"]
             repo_name = repo["full_name"]
@@ -107,13 +108,24 @@ def sync_repos(user_id: int, db: Session) -> dict:
 
             synced_repos += 1
 
+        gh_connection.last_synced_at = datetime.now(timezone.utc)
+
         db.commit()
         return {
             "synced_repos": synced_repos,
             "synced_commits": synced_commits,
         }
-    except HTTPException:
+
+    except HTTPException as e:
+        if e.status_code == 401:
+            gh_connection.revoked_at = datetime.now(timezone.utc)
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="GitHub token revoked. Reconnect your account.",
+            )
         raise
+
     except Exception as e:
         db.rollback()
         raise HTTPException(

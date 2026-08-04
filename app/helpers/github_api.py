@@ -17,6 +17,8 @@ def _auth_headers(access_token: str) -> dict[str, str]:
 
 
 def _raise_github_error(response: httpx.Response, action: str) -> None:
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="GitHub unauthorized")
     raise HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
         detail=f"GitHub {action} failed ({response.status_code}): {response.text[:500]}",
@@ -43,6 +45,9 @@ def list_repos(access_token: str, *, per_page: int = 100) -> list[dict]:
                     "affiliation": "owner,collaborator,organization_member",
                 },
             )
+            if response.status_code == 401:
+                raise HTTPException(status_code=401, detail="GitHub unauthorized")
+
             if response.status_code >= 400:
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,

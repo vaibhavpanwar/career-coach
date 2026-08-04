@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import jwt
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -28,7 +29,8 @@ def handle_callback(code: str, state: str, db: Session) -> dict:
             detail="Invalid or expired OAuth state",
         )
 
-    access_token = exchange_code_for_token(code)
+    access_token, token_scope = exchange_code_for_token(code)
+    now = datetime.now(timezone.utc)
 
     gh_user = fetch_github_user(access_token)
     github_user_id = str(gh_user["id"])
@@ -43,6 +45,9 @@ def handle_callback(code: str, state: str, db: Session) -> dict:
         connection.github_username = github_username
         connection.github_avatar = github_avatar
         connection.access_token_encrypted = encrypt_token(access_token)
+        connection.token_scope = token_scope
+        connection.connected_at = now
+        connection.revoked_at = None
     else:
         connection = GithubConnection(
             user_id=user_id,
@@ -50,6 +55,9 @@ def handle_callback(code: str, state: str, db: Session) -> dict:
             github_username=github_username,
             github_avatar=github_avatar,
             access_token_encrypted=encrypt_token(access_token),
+            token_scope=token_scope,
+            connected_at=now,
+            revoked_at=None,
         )
         db.add(connection)
 
