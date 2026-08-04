@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.jwt import create_access_token, decode_access_token
+from app.helpers.crypto import encrypt_token
 from app.helpers.github_oauth import (
     build_authorize_url,
     exchange_code_for_token,
@@ -42,6 +43,7 @@ def handle_callback(code: str, state: str, db: Session) -> dict:
         connection.github_user_id = github_user_id
         connection.github_username = github_username
         connection.github_avatar = github_avatar
+        connection.access_token_encrypted = encrypt_token(access_token)
     else:
         connection = GithubConnection(
             user_id=user_id,
@@ -49,6 +51,7 @@ def handle_callback(code: str, state: str, db: Session) -> dict:
             github_username=github_username,
             github_avatar=github_avatar,
             access_token=access_token,
+            access_token_encrypted=encrypt_token(access_token),
         )
         db.add(connection)
 

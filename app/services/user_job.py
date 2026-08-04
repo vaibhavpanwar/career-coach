@@ -127,7 +127,6 @@ def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
     profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
 
     query = _build_search_query(memory, profile)
-    print(query, "check")
     result = search_jobs(query=query, num_pages=2, country="in")
 
     jobs = result.data.jobs[:20]

@@ -5,6 +5,7 @@ _CENT_PRECISION = Decimal("0.000001")
 
 MODEL_PRICING: dict[str, tuple[Decimal, Decimal]] = {
     "qwen3.5:9b": (Decimal("0"), Decimal("0")),  # local ollama, free
+    "llama3.2:latest": (Decimal("0.00019"), Decimal("0.0008")),
 }
 
 

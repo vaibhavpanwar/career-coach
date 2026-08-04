@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.helpers.crypto import get_github_access_token
 from app.helpers.github_api import (
     fetch_repo_languages,
     fetch_repo_readme,
@@ -60,10 +61,11 @@ def sync_repos(user_id: int, db: Session) -> dict:
             detail="Github not connected",
         )
 
-    remote_repos = list_repos(access_token=gh_connection.access_token)
+    token = get_github_access_token(gh_connection)
+
+    remote_repos = list_repos(access_token=token)
     synced_repos = 0
     synced_commits = 0
-    token = gh_connection.access_token
 
     try:
         for repo in remote_repos:

@@ -44,6 +44,8 @@ class Settings(BaseSettings):
 
     jsearch_api_key: str
 
+    encryption_key: str
+
     @property
     def is_production(self) -> bool:
         return self.app_env.lower() in {"production", "prod"}
