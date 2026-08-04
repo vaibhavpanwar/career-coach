@@ -6,11 +6,13 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.helpers.crypto import get_github_access_token
 from app.helpers.github_api import (
+    fetch_repo_file,
     fetch_repo_languages,
     fetch_repo_readme,
     list_repo_commits,
     list_repos,
 )
+from app.helpers.manifests import parse_package_json
 from app.models import GithubCommit, GithubConnection, GithubRepo
 from app.schemas.github_repo import GithubRepoResponse
 
@@ -100,11 +102,23 @@ def sync_repos(user_id: int, db: Session) -> dict:
             existing.forks = repo.get("forks_count") or 0
             existing.is_private = bool(repo.get("private"))
             existing.pushed_at = _parse_github_datetime(repo.get("pushed_at"))
+            existing.is_fork = bool(repo.get("fork"))
+            existing.size_kb = repo.get("size")
+            existing.topics = repo.get("topics") or []
+            existing.default_branch = repo.get("default_branch")
 
             # fetching language repo wise
             existing.languages = fetch_repo_languages(token, repo_name)
             existing.readme_text = fetch_repo_readme(token, repo_name)
             synced_commits += _upsert_commits(db, repo_row=existing, access_token=token)
+
+            manifests: dict = {}
+            raw_pkg = fetch_repo_file(token, repo_name, "package.json")
+            if raw_pkg:
+                parsed = parse_package_json(raw_pkg)
+                if parsed:
+                    manifests["package.json"] = parsed
+            existing.manifests = manifests or None
 
             synced_repos += 1
 

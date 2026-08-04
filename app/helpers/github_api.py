@@ -25,7 +25,7 @@ def _raise_github_error(response: httpx.Response, action: str) -> None:
     )
 
 
-def list_repos(access_token: str, *, per_page: int = 100) -> list[dict]:
+def list_repos(access_token: str, *, per_page: int = 10) -> list[dict]:
     """
     GET /user/repos with page pagination.
     Returns full list of repo payloads from GitHub.
@@ -128,3 +128,35 @@ def list_repo_commits(
                 break
             page += 1
     return commits
+
+
+def fetch_repo_file(access_token: str, full_name: str, path: str) -> str | None:
+    """
+    GET /repos/{full_name}/contents/{path}
+    Returns decoded file text, or None if missing / not a file.
+    """
+    with httpx.Client(timeout=30.0) as client:
+        response = client.get(
+            f"{API_BASE}/repos/{full_name}/contents/{path}",
+            headers=_auth_headers(access_token),
+        )
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            _raise_github_error(response, f"file {path} in {full_name}")
+
+        payload = response.json()
+        # directory listing returns a list — we only want a single file
+        if isinstance(payload, list):
+            return None
+        if payload.get("type") != "file":
+            return None
+
+        content = payload.get("content")
+        if not content:
+            return None
+
+        encoding = payload.get("encoding")
+        if encoding == "base64":
+            return base64.b64decode(content).decode("utf-8", errors="replace")
+        return str(content)
