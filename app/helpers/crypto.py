@@ -17,6 +17,4 @@ def decrypt_token(token: bytes) -> str:
 
 
 def get_github_access_token(connection: GithubConnection) -> str:
-    if connection.access_token_encrypted:
-        return decrypt_token(connection.access_token_encrypted)
-    return connection.access_token
+    return decrypt_token(connection.access_token_encrypted)

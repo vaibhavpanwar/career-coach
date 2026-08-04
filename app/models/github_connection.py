@@ -21,10 +21,9 @@ class GithubConnection(Base):
     github_user_id: Mapped[str] = mapped_column(String(255), nullable=False)
     github_username: Mapped[str] = mapped_column(String(255), nullable=False)
     github_avatar: Mapped[str | None] = mapped_column(String(1024), nullable=True)
-    access_token: Mapped[str] = mapped_column(String(1024), nullable=False)
-    access_token_encrypted: Mapped[bytes | None] = mapped_column(
+    access_token_encrypted: Mapped[bytes] = mapped_column(
         LargeBinary,
-        nullable=True,
+        nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

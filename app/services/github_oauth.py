@@ -39,7 +39,6 @@ def handle_callback(code: str, state: str, db: Session) -> dict:
         select(GithubConnection).where(GithubConnection.user_id == user_id)
     )
     if connection:
-        connection.access_token = access_token
         connection.github_user_id = github_user_id
         connection.github_username = github_username
         connection.github_avatar = github_avatar
@@ -50,7 +49,6 @@ def handle_callback(code: str, state: str, db: Session) -> dict:
             github_user_id=github_user_id,
             github_username=github_username,
             github_avatar=github_avatar,
-            access_token=access_token,
             access_token_encrypted=encrypt_token(access_token),
         )
         db.add(connection)
