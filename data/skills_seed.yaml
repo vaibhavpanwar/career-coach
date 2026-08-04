@@ -1,0 +1,35 @@
+skills:
+  - slug: react
+    canonical_name: React
+    category: framework
+    aliases: [react, react.js, reactjs]
+
+  - slug: nextjs
+    canonical_name: Next.js
+    category: framework
+    aliases: [next, nextjs, next.js, "next.js"]
+
+  - slug: typescript
+    canonical_name: TypeScript
+    category: language
+    aliases: [typescript, ts, .ts, .tsx]
+
+  - slug: python
+    canonical_name: Python
+    category: language
+    aliases: [python, py, .py]
+
+  - slug: postgresql
+    canonical_name: PostgreSQL
+    category: platform
+    aliases: [postgresql, postgres, psql, pg]
+
+  - slug: fastapi
+    canonical_name: FastAPI
+    category: framework
+    aliases: [fastapi, "fastapi"]
+
+  - slug: nodejs
+    canonical_name: Node.js
+    category: runtime
+    aliases: [node, nodejs, node.js, "node.js"]

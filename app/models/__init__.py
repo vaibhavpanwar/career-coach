@@ -1,5 +1,6 @@
 from app.models.llm_call import LLMCall, LLMCallPayload
 from app.models.profile import Profile
+from app.models.skill import Skill, SkillAlias
 from app.models.user import User
 from app.models.resume import Resume
 from app.models.github_connection import GithubConnection
@@ -8,7 +9,6 @@ from app.models.github_commit import GithubCommit
 from app.models.career_memory import CareerMemory
 from app.models.user_job import UserJob
 from app.models.mentor import MentorConversation, MentorMessage
-
 
 __all__ = [
     "User",
@@ -23,4 +23,6 @@ __all__ = [
     "MentorMessage",
     "LLMCall",
     "LLMCallPayload",
+    "Skill",
+    "SkillAlias",
 ]
