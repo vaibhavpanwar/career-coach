@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.api.deps import check_llm_budget
 from app.auth.deps import get_current_user
 from app.database.session import get_db
 from app.schemas.mentor import (
@@ -54,7 +55,7 @@ def get_conversation(
 def send_message(
     conversation_id: int,
     data: MentorChatRequest,
-    user=Depends(get_current_user),
+    user=Depends(check_llm_budget),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     return send_message_service(

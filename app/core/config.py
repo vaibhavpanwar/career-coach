@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     jsearch_api_key: str
 
     encryption_key: str
+    llm_daily_budget_usd: float = 1.0
+
+    rate_limit_llm_per_minute: int = 20
+    rate_limit_write_per_minute: int = 60
 
     @property
     def is_production(self) -> bool:

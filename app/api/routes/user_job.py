@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+from app.api.deps import check_llm_budget
 from app.auth.deps import get_current_user
 from app.database.session import get_db
 from app.models.user_job import JobStatus
@@ -39,7 +40,7 @@ def list_user_jobs(
 def evaluate_job(
     data: EvaluateJobRequest,
     force: bool = Query(False),
-    user=Depends(get_current_user),
+    user=Depends(check_llm_budget),
     db: Session = Depends(get_db),
 ) -> UserJobResponse:
     return evaluate_job_service(data=data, user_id=user.id, db=db, force=force)
