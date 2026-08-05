@@ -124,7 +124,8 @@ def sync_repos(user_id: int, db: Session) -> dict:
             existing.manifests = manifests or None
 
             # Menifest --> repo skills
-            pkg = (existing.manifests or {}).get("package.json")
+            if not existing.is_fork:
+                pkg = (existing.manifests or {}).get("package.json")
             if pkg:
                 for name in all_package_names(pkg):
                     skill = resolve_alias(db, name)

@@ -39,10 +39,9 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
             if skill:
                 claimed_ids.add(skill.id)
 
-    # 2) aggregate evidence from user's repos
-    repo_ids = db.scalars(
-        select(GithubRepo.id).where(GithubRepo.user_id == user_id)
-    ).all()
+    repos = db.scalars(select(GithubRepo).where(GithubRepo.user_id == user_id)).all()
+    repo_by_id = {r.id: r for r in repos}
+    repo_ids = list(repo_by_id.keys())
 
     evidence_by_skill: dict[int, list[RepoSkill]] = {}
 
@@ -51,6 +50,9 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
             select(RepoSkill).where(RepoSkill.repo_id.in_(repo_ids))
         ).all()
         for row in rows:
+            repo = repo_by_id.get(row.repo_id)
+            if repo is None or repo.is_fork:
+                continue
             evidence_by_skill.setdefault(row.skill_id, []).append(row)
 
     skill_ids = claimed_ids | set(evidence_by_skill.keys())
@@ -58,6 +60,7 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
 
     for skill_id in skill_ids:
         rows = evidence_by_skill.get(skill_id, [])
+        # for one repo mumtiple repo skills with same skill can be constructed like js from readme, package.json and menfist etc
         repo_count = len({r.repo_id for r in rows})
         code_bytes = sum(int((r.detail or {}).get("bytes") or 0) for r in rows)
         max_weight = max((r.weight for r in rows), default=Decimal("0"))
@@ -87,6 +90,12 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
         us.evidence = [
             {
                 "repo_id": r.repo_id,
+                "full_name": (
+                    repo_by_id[r.repo_id].full_name if r.repo_id in repo_by_id else None
+                ),
+                "html_url": (
+                    repo_by_id[r.repo_id].html_url if r.repo_id in repo_by_id else None
+                ),
                 "source": r.source,
                 "weight": float(r.weight),
                 "detail": r.detail,
