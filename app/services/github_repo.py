@@ -20,6 +20,69 @@ from app.models.user_skill import RepoSkill
 from app.schemas.github_repo import GithubRepoResponse
 
 
+def _manfist_to_repo_skills(pkg: dict, db: Session, repo_id: int):
+    for name in all_package_names(pkg):
+        skill = resolve_alias(db, name)
+        if not skill:
+            continue  # unknown package — skip for now
+        # upsert: same (repo, skill, source) pe overwrite
+        row = db.scalar(
+            select(RepoSkill).where(
+                RepoSkill.repo_id == repo_id,
+                RepoSkill.skill_id == skill.id,
+                RepoSkill.source == "manifest",
+            )
+        )
+        if row is None:
+            row = RepoSkill(
+                repo_id=repo_id,
+                skill_id=skill.id,
+                source="manifest",
+            )
+            db.add(row)
+        row.weight = Decimal("0.900")
+        row.detail = {"package": name, "file": "package.json"}
+
+
+def _language_to_repo_skills(
+    languages: dict,
+    db: Session,
+    repo_id: int,
+):
+    total_bytes = sum(int(v) for v in languages.values() if v) or 1
+
+    for lang_name, bytes_count in languages.items():
+        skill = resolve_alias(db, lang_name)
+        if not skill:
+            continue
+
+        share = Decimal(int(bytes_count)) / Decimal(total_bytes)
+        # weight: language evidence strong, scaled a bit by share
+        weight = min(Decimal("0.950"), Decimal("0.500") + share)
+
+        row = db.scalar(
+            select(RepoSkill).where(
+                RepoSkill.repo_id == repo_id,
+                RepoSkill.skill_id == skill.id,
+                RepoSkill.source == "language",
+            )
+        )
+        if row is None:
+            row = RepoSkill(
+                repo_id=repo_id,
+                skill_id=skill.id,
+                source="language",
+            )
+            db.add(row)
+
+        row.weight = weight.quantize(Decimal("0.001"))
+        row.detail = {
+            "language": lang_name,
+            "bytes": int(bytes_count),
+            "share": float(share),
+        }
+
+
 def _parse_github_datetime(value: str | None) -> datetime | None:
     if not value:
         return None
@@ -117,70 +180,24 @@ def sync_repos(user_id: int, db: Session) -> dict:
 
             manifests: dict = {}
             raw_pkg = fetch_repo_file(token, repo_name, "package.json")
+
             if raw_pkg:
                 parsed = parse_package_json(raw_pkg)
                 if parsed:
                     manifests["package.json"] = parsed
             existing.manifests = manifests or None
 
-            # Menifest --> repo skills
             if not existing.is_fork:
+                # Menifest --> repo skills
                 pkg = (existing.manifests or {}).get("package.json")
-            if pkg:
-                for name in all_package_names(pkg):
-                    skill = resolve_alias(db, name)
-                    if not skill:
-                        continue  # unknown package — skip for now
-                    # upsert: same (repo, skill, source) pe overwrite
-                    row = db.scalar(
-                        select(RepoSkill).where(
-                            RepoSkill.repo_id == existing.id,
-                            RepoSkill.skill_id == skill.id,
-                            RepoSkill.source == "manifest",
-                        )
-                    )
-                    if row is None:
-                        row = RepoSkill(
-                            repo_id=existing.id,
-                            skill_id=skill.id,
-                            source="manifest",
-                        )
-                        db.add(row)
-                    row.weight = Decimal("0.900")
-                    row.detail = {"package": name, "file": "package.json"}
-            # languages --> repo skills
-            languages = existing.languages or {}
-            total_bytes = sum(int(v) for v in languages.values() if v) or 1
+                if pkg:
+                    _manfist_to_repo_skills(pkg=pkg, db=db, repo_id=existing.id)
 
-            for lang_name, bytes_count in languages.items():
-                skill = resolve_alias(db, lang_name)
-                if not skill:
-                    continue
-
-                share = Decimal(int(bytes_count)) / Decimal(total_bytes)
-                # weight: language evidence strong, scaled a bit by share
-                weight = min(Decimal("0.950"), Decimal("0.500") + share)
-
-                row = db.scalar(
-                    select(RepoSkill).where(
-                        RepoSkill.repo_id == existing.id,
-                        RepoSkill.skill_id == skill.id,
-                        RepoSkill.source == "language",
-                    )
+                # languages --> repo skills
+                languages = existing.languages or {}
+                _language_to_repo_skills(
+                    languages=languages, db=db, repo_id=existing.id
                 )
-                if row is None:
-                    row = RepoSkill(
-                        repo_id=existing.id,
-                        skill_id=skill.id,
-                        source="language",
-                    )
-                    db.add(row)
-                row.weight = weight.quantize(Decimal("0.001"))
-                row.detail = {
-                    "language": lang_name,
-                    "bytes": int(bytes_count),
-                    "share": float(share),
-                }
 
             synced_repos += 1
 
