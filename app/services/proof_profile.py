@@ -5,9 +5,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.helpers.skill_resolve import resolve_alias
-from app.models import GithubRepo, Resume, Skill
+from app.models import GithubConnection, GithubRepo, Resume, Skill
 from app.models.user_skill import RepoSkill, UserSkill
-from app.schemas.proof_profile import ProofProfileResponse, ProofSkillItem
+from app.schemas.proof_profile import (
+    ProofProfileResponse,
+    ProofProfileSummary,
+    ProofSkillItem,
+)
 
 
 def _verdict(*, claimed: bool, evidence_repos: int, max_weight: Decimal) -> str:
@@ -133,3 +137,22 @@ def get_proof_profile(user_id: int, db: Session) -> ProofProfileResponse:
         counts[verdict] = counts.get(verdict, 0) + 1
 
     return ProofProfileResponse(skills=skills, counts=counts)
+
+
+def get_proof_profile_summary(user_id: int, db: Session) -> ProofProfileSummary:
+    profile = get_proof_profile(user_id, db)
+    has_github = (
+        db.scalar(
+            select(GithubConnection.id).where(GithubConnection.user_id == user_id)
+        )
+        is not None
+    )
+    c = profile.counts
+    return ProofProfileSummary(
+        proven=c.get("proven", 0),
+        hidden=c.get("hidden", 0),
+        unproven=c.get("unproven", 0),
+        weak=c.get("weak", 0),
+        total=len(profile.skills),
+        evidence_available=has_github,
+    )

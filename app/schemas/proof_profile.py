@@ -21,3 +21,12 @@ class ProofSkillItem(BaseModel):
 class ProofProfileResponse(BaseModel):
     skills: list[ProofSkillItem]
     counts: dict[str, int]
+
+
+class ProofProfileSummary(BaseModel):
+    proven: int
+    hidden: int
+    unproven: int
+    weak: int
+    total: int
+    evidence_available: bool
