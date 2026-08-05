@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
+from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -197,4 +198,33 @@ def get_proof_profile_summary(user_id: int, db: Session) -> ProofProfileSummary:
         attested=c.get("attested", 0),
         total=len(profile.skills),
         evidence_available=has_github or has_resume_intel,
+    )
+
+
+def get_proof_skill(user_id: int, slug: str, db: Session) -> ProofSkillItem:
+    row = db.execute(
+        select(UserSkill, Skill)
+        .join(Skill, Skill.id == UserSkill.skill_id)
+        .where(
+            UserSkill.user_id == user_id,
+            Skill.slug == slug.strip().lower(),
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Skill '{slug}' not in proof profile",
+        )
+    user_skill, skill = row
+    return ProofSkillItem(
+        slug=skill.slug,
+        canonical_name=skill.canonical_name,
+        category=skill.category,
+        resume_claimed=user_skill.resume_claimed,
+        evidence_repo_count=user_skill.evidence_repo_count,
+        evidence_code_bytes=user_skill.evidence_code_bytes,
+        verdict=user_skill.verdict,
+        confidence=user_skill.confidence,
+        evidence=user_skill.evidence or [],
+        computed_at=user_skill.computed_at,
     )
