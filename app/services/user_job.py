@@ -27,17 +27,27 @@ from app.schemas.user_job import (
 def _build_search_query(
     memory: CareerMemoryResponse | None,
     profile: Profile | None,
+    *,
+    user_query: str | None = None,
 ) -> tuple[str, str]:
     """
     Returns (query, role_source).
-    role_source: "target_role" | "recommended_role" | "current_role" | "skills_fallback"
+
+    Priority when user_query is empty:
+      target_role → preferred_roles → recommended_role → current_role → skills_fallback
     """
+    if user_query and user_query.strip():
+        return user_query.strip(), "user"
+
     role: str | None = None
     role_source = "target_role"
 
     if profile and profile.target_role:
         role = profile.target_role
         role_source = "target_role"
+    elif profile and profile.preferred_roles:
+        role = profile.preferred_roles[0]
+        role_source = "preferred_role"
     elif memory and memory.recommended_roles:
         role = memory.recommended_roles[0]
         role_source = "recommended_role"
@@ -47,11 +57,16 @@ def _build_search_query(
     elif memory and memory.skills:
         role = " ".join(memory.skills[:3]) + " developer"
         role_source = "skills_fallback"
+
     if not role:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Set target_role on your profile (or build career memory) before searching jobs",
+            detail=(
+                "Set target_role or preferred_roles on your profile "
+                "(or pass ?q=...), or build career memory first"
+            ),
         )
+
     parts = [role]
     if profile and profile.preferred_locations:
         parts.append(f"in {profile.preferred_locations[0]}")
@@ -206,7 +221,12 @@ def update_job_status(
     return UserJobResponse.model_validate(job_exists)
 
 
-def fetch_user_jobs(user_id: int, db: Session) -> RankedJobsResponse:
+def fetch_user_jobs(
+    user_id: int,
+    db: Session,
+    *,
+    q: str | None = None,
+) -> RankedJobsResponse:
     profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
     career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
 
@@ -214,13 +234,21 @@ def fetch_user_jobs(user_id: int, db: Session) -> RankedJobsResponse:
     if career_mem and career_mem.memory:
         memory = CareerMemoryResponse.model_validate(career_mem.memory)
 
-    if memory is None and not (profile and profile.target_role):
+    has_profile_role = bool(
+        profile
+        and (
+            profile.target_role
+            or profile.preferred_roles
+            or profile.current_role
+        )
+    )
+    if not q and memory is None and not has_profile_role:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Set target_role or build career memory first",
+            detail="Set target_role / preferred_roles, pass ?q=..., or build career memory first",
         )
 
-    query, role_source = _build_search_query(memory, profile)
+    query, role_source = _build_search_query(memory, profile, user_query=q)
     country = (profile.country if profile and profile.country else "in").lower()
     params = {"num_pages": 2, "date_posted": "all"}
 

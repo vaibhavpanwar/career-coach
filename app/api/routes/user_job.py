@@ -24,9 +24,16 @@ router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
 
 @router.get("/search")
 def fetch_user_jobs(
-    user=Depends(get_current_user), db: Session = Depends(get_db)
+    q: str | None = Query(
+        None,
+        description="Optional full search query override. If omitted, built from profile.",
+        min_length=2,
+        max_length=200,
+    ),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> RankedJobsResponse:
-    return fetch_user_jobs_service(user_id=user.id, db=db)
+    return fetch_user_jobs_service(user_id=user.id, db=db, q=q)
 
 
 @router.get("")
