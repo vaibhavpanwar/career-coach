@@ -25,7 +25,7 @@ def _raise_github_error(response: httpx.Response, action: str) -> None:
     )
 
 
-def list_repos(access_token: str, *, per_page: int = 6) -> list[dict]:
+def list_repos(access_token: str, *, per_page: int = 100) -> list[dict]:
     """
     GET /user/repos with page pagination.
     Returns full list of repo payloads from GitHub.
@@ -63,7 +63,7 @@ def list_repos(access_token: str, *, per_page: int = 6) -> list[dict]:
             if len(batch) < per_page:
                 break
             # uncomment this later
-            break
+            # break
             page += 1
 
     return repos

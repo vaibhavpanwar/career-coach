@@ -1,13 +1,12 @@
+# Broad engineering skills seed for Proof Profile alias resolution.
+# Aliases include language names, common nicknames, and package/module names
+# from npm / PyPI / Go / Cargo / Composer / Maven / RubyGems where useful.
 skills:
-  - slug: react
-    canonical_name: React
-    category: framework
-    aliases: [react, react.js, reactjs]
-
-  - slug: nextjs
-    canonical_name: Next.js
-    category: framework
-    aliases: [next, nextjs, next.js, "next.js"]
+  # ── Languages ──────────────────────────────────────────────
+  - slug: javascript
+    canonical_name: JavaScript
+    category: language
+    aliases: [javascript, js, .js, .jsx]
 
   - slug: typescript
     canonical_name: TypeScript
@@ -19,17 +18,1111 @@ skills:
     category: language
     aliases: [python, py, .py]
 
-  - slug: postgresql
-    canonical_name: PostgreSQL
-    category: platform
-    aliases: [postgresql, postgres, psql, pg]
+  - slug: go
+    canonical_name: Go
+    category: language
+    aliases: [go, golang, .go]
+
+  - slug: rust
+    canonical_name: Rust
+    category: language
+    aliases: [rust, .rs]
+
+  - slug: java
+    canonical_name: Java
+    category: language
+    aliases: [java, .java]
+
+  - slug: kotlin
+    canonical_name: Kotlin
+    category: language
+    aliases: [kotlin, .kt, .kts]
+
+  - slug: csharp
+    canonical_name: C#
+    category: language
+    aliases: [c#, csharp, "c-sharp", .cs]
+
+  - slug: cpp
+    canonical_name: C++
+    category: language
+    aliases: [c++, cpp, .cpp, .cc, .cxx, .hpp]
+
+  - slug: c
+    canonical_name: C
+    category: language
+    aliases: [c, .c, .h]
+
+  - slug: php
+    canonical_name: PHP
+    category: language
+    aliases: [php, .php]
+
+  - slug: ruby
+    canonical_name: Ruby
+    category: language
+    aliases: [ruby, .rb]
+
+  - slug: swift
+    canonical_name: Swift
+    category: language
+    aliases: [swift, .swift]
+
+  - slug: scala
+    canonical_name: Scala
+    category: language
+    aliases: [scala, .scala, .sc]
+
+  - slug: dart
+    canonical_name: Dart
+    category: language
+    aliases: [dart, .dart]
+
+  - slug: elixir
+    canonical_name: Elixir
+    category: language
+    aliases: [elixir, .ex, .exs]
+
+  - slug: haskell
+    canonical_name: Haskell
+    category: language
+    aliases: [haskell, .hs]
+
+  - slug: r
+    canonical_name: R
+    category: language
+    aliases: [r, .r, .rmd]
+
+  - slug: lua
+    canonical_name: Lua
+    category: language
+    aliases: [lua, .lua]
+
+  - slug: shell
+    canonical_name: Shell
+    category: language
+    aliases: [shell, bash, zsh, sh, .sh, .bash, .zsh]
+
+  - slug: sql
+    canonical_name: SQL
+    category: language
+    aliases: [sql, .sql]
+
+  - slug: html
+    canonical_name: HTML
+    category: language
+    aliases: [html, html5, .html, .htm]
+
+  - slug: css
+    canonical_name: CSS
+    category: language
+    aliases: [css, css3, .css, scss, sass, less, .scss, .sass, .less]
+
+  # ── Frontend frameworks / UI ───────────────────────────────
+  - slug: react
+    canonical_name: React
+    category: framework
+    aliases: [react, react.js, reactjs, react-dom]
+
+  - slug: nextjs
+    canonical_name: Next.js
+    category: framework
+    aliases: [next, nextjs, next.js]
+
+  - slug: vue
+    canonical_name: Vue.js
+    category: framework
+    aliases: [vue, vue.js, vuejs, "@vue/cli", nuxt, nuxtjs, nuxt.js]
+
+  - slug: angular
+    canonical_name: Angular
+    category: framework
+    aliases: [angular, "@angular/core", "@angular/common"]
+
+  - slug: svelte
+    canonical_name: Svelte
+    category: framework
+    aliases: [svelte, sveltekit, "@sveltejs/kit"]
+
+  - slug: remix
+    canonical_name: Remix
+    category: framework
+    aliases: [remix, "@remix-run/react", "@remix-run/node"]
+
+  - slug: solidjs
+    canonical_name: SolidJS
+    category: framework
+    aliases: [solid-js, solidjs, solid]
+
+  - slug: astro
+    canonical_name: Astro
+    category: framework
+    aliases: [astro]
+
+  - slug: gatsby
+    canonical_name: Gatsby
+    category: framework
+    aliases: [gatsby]
+
+  - slug: react-native
+    canonical_name: React Native
+    category: framework
+    aliases: [react-native, react native, expo, expo-cli]
+
+  - slug: flutter
+    canonical_name: Flutter
+    category: framework
+    aliases: [flutter]
+
+  - slug: tailwindcss
+    canonical_name: Tailwind CSS
+    category: library
+    aliases: [tailwindcss, tailwind, tailwind-css, "@tailwindcss/forms"]
+
+  - slug: bootstrap
+    canonical_name: Bootstrap
+    category: library
+    aliases: [bootstrap, react-bootstrap]
+
+  - slug: material-ui
+    canonical_name: Material UI
+    category: library
+    aliases: [material-ui, mui, "@mui/material", "@material-ui/core"]
+
+  - slug: chakra-ui
+    canonical_name: Chakra UI
+    category: library
+    aliases: [chakra-ui, "@chakra-ui/react"]
+
+  - slug: shadcn
+    canonical_name: shadcn/ui
+    category: library
+    aliases: [shadcn, shadcn/ui, shadcn-ui]
+
+  - slug: redux
+    canonical_name: Redux
+    category: library
+    aliases: [redux, "@reduxjs/toolkit", react-redux, redux-toolkit]
+
+  - slug: zustand
+    canonical_name: Zustand
+    category: library
+    aliases: [zustand]
+
+  - slug: jotai
+    canonical_name: Jotai
+    category: library
+    aliases: [jotai]
+
+  - slug: tanstack-query
+    canonical_name: TanStack Query
+    category: library
+    aliases: [tanstack-query, "@tanstack/react-query", react-query]
+
+  - slug: axios
+    canonical_name: Axios
+    category: library
+    aliases: [axios]
+
+  - slug: webpack
+    canonical_name: Webpack
+    category: tool
+    aliases: [webpack]
+
+  - slug: vite
+    canonical_name: Vite
+    category: tool
+    aliases: [vite, "@vitejs/plugin-react"]
+
+  - slug: esbuild
+    canonical_name: esbuild
+    category: tool
+    aliases: [esbuild]
+
+  - slug: parcel
+    canonical_name: Parcel
+    category: tool
+    aliases: [parcel]
+
+  - slug: jest
+    canonical_name: Jest
+    category: tool
+    aliases: [jest, "@jest/core"]
+
+  - slug: vitest
+    canonical_name: Vitest
+    category: tool
+    aliases: [vitest]
+
+  - slug: cypress
+    canonical_name: Cypress
+    category: tool
+    aliases: [cypress]
+
+  - slug: playwright
+    canonical_name: Playwright
+    category: tool
+    aliases: [playwright, "@playwright/test"]
+
+  - slug: storybook
+    canonical_name: Storybook
+    category: tool
+    aliases: [storybook, "@storybook/react"]
+
+  - slug: eslint
+    canonical_name: ESLint
+    category: tool
+    aliases: [eslint]
+
+  - slug: prettier
+    canonical_name: Prettier
+    category: tool
+    aliases: [prettier]
+
+  # ── Backend frameworks ─────────────────────────────────────
+  - slug: nodejs
+    canonical_name: Node.js
+    category: runtime
+    aliases: [node, nodejs, node.js]
+
+  - slug: express
+    canonical_name: Express
+    category: framework
+    aliases: [express, express.js, expressjs]
+
+  - slug: nestjs
+    canonical_name: NestJS
+    category: framework
+    aliases: [nestjs, "@nestjs/core", nest]
+
+  - slug: fastify
+    canonical_name: Fastify
+    category: framework
+    aliases: [fastify]
+
+  - slug: koa
+    canonical_name: Koa
+    category: framework
+    aliases: [koa, koa2]
+
+  - slug: hapi
+    canonical_name: Hapi
+    category: framework
+    aliases: [hapi, "@hapi/hapi"]
 
   - slug: fastapi
     canonical_name: FastAPI
     category: framework
-    aliases: [fastapi, "fastapi"]
+    aliases: [fastapi]
 
-  - slug: nodejs
-    canonical_name: Node.js
+  - slug: django
+    canonical_name: Django
+    category: framework
+    aliases: [django, djangorestframework, django-rest-framework]
+
+  - slug: flask
+    canonical_name: Flask
+    category: framework
+    aliases: [flask, flask-restful]
+
+  - slug: starlette
+    canonical_name: Starlette
+    category: framework
+    aliases: [starlette]
+
+  - slug: celery
+    canonical_name: Celery
+    category: library
+    aliases: [celery]
+
+  - slug: sqlalchemy
+    canonical_name: SQLAlchemy
+    category: library
+    aliases: [sqlalchemy, flask-sqlalchemy]
+
+  - slug: pydantic
+    canonical_name: Pydantic
+    category: library
+    aliases: [pydantic, pydantic-settings]
+
+  - slug: alembic
+    canonical_name: Alembic
+    category: tool
+    aliases: [alembic]
+
+  - slug: spring
+    canonical_name: Spring
+    category: framework
+    aliases: [spring, spring-boot, springboot, spring-web, spring-core]
+
+  - slug: micronaut
+    canonical_name: Micronaut
+    category: framework
+    aliases: [micronaut]
+
+  - slug: quarkus
+    canonical_name: Quarkus
+    category: framework
+    aliases: [quarkus]
+
+  - slug: rails
+    canonical_name: Ruby on Rails
+    category: framework
+    aliases: [rails, ruby-on-rails, rubyonrails]
+
+  - slug: sinatra
+    canonical_name: Sinatra
+    category: framework
+    aliases: [sinatra]
+
+  - slug: laravel
+    canonical_name: Laravel
+    category: framework
+    aliases: [laravel, laravel/framework]
+
+  - slug: symfony
+    canonical_name: Symfony
+    category: framework
+    aliases: [symfony, symfony/framework-bundle]
+
+  - slug: gin
+    canonical_name: Gin
+    category: framework
+    aliases: [gin, gin-gonic, github.com/gin-gonic/gin]
+
+  - slug: echo
+    canonical_name: Echo
+    category: framework
+    aliases: [echo, labstack/echo, github.com/labstack/echo]
+
+  - slug: fiber
+    canonical_name: Fiber
+    category: framework
+    aliases: [fiber, gofiber, github.com/gofiber/fiber]
+
+  - slug: chi
+    canonical_name: Chi
+    category: framework
+    aliases: [chi, go-chi, github.com/go-chi/chi]
+
+  - slug: actix
+    canonical_name: Actix Web
+    category: framework
+    aliases: [actix, actix-web]
+
+  - slug: axum
+    canonical_name: Axum
+    category: framework
+    aliases: [axum]
+
+  - slug: rocket-rs
+    canonical_name: Rocket
+    category: framework
+    aliases: [rocket]
+
+  - slug: aspnet
+    canonical_name: ASP.NET
+    category: framework
+    aliases: [asp.net, aspnet, aspnetcore, asp.net core]
+
+  - slug: phoenix
+    canonical_name: Phoenix
+    category: framework
+    aliases: [phoenix, phoenixframework]
+
+  # ── Databases & data stores ────────────────────────────────
+  - slug: postgresql
+    canonical_name: PostgreSQL
+    category: platform
+    aliases: [postgresql, postgres, psql, pg, psycopg2, psycopg, asyncpg, pgx]
+
+  - slug: mysql
+    canonical_name: MySQL
+    category: platform
+    aliases: [mysql, mariadb, pymysql, mysqlclient, mysql2]
+
+  - slug: sqlite
+    canonical_name: SQLite
+    category: platform
+    aliases: [sqlite, sqlite3, better-sqlite3]
+
+  - slug: mongodb
+    canonical_name: MongoDB
+    category: platform
+    aliases: [mongodb, mongo, mongoose, pymongo, motor]
+
+  - slug: redis
+    canonical_name: Redis
+    category: platform
+    aliases: [redis, ioredis, redis-py, hiredis]
+
+  - slug: elasticsearch
+    canonical_name: Elasticsearch
+    category: platform
+    aliases: [elasticsearch, elastic, opensearch]
+
+  - slug: cassandra
+    canonical_name: Cassandra
+    category: platform
+    aliases: [cassandra]
+
+  - slug: dynamodb
+    canonical_name: DynamoDB
+    category: platform
+    aliases: [dynamodb, amazon-dynamodb]
+
+  - slug: neo4j
+    canonical_name: Neo4j
+    category: platform
+    aliases: [neo4j]
+
+  - slug: clickhouse
+    canonical_name: ClickHouse
+    category: platform
+    aliases: [clickhouse]
+
+  - slug: snowflake
+    canonical_name: Snowflake
+    category: platform
+    aliases: [snowflake, snowflake-connector-python]
+
+  - slug: bigquery
+    canonical_name: BigQuery
+    category: platform
+    aliases: [bigquery, google-cloud-bigquery]
+
+  - slug: prisma
+    canonical_name: Prisma
+    category: library
+    aliases: [prisma, "@prisma/client"]
+
+  - slug: typeorm
+    canonical_name: TypeORM
+    category: library
+    aliases: [typeorm]
+
+  - slug: sequelize
+    canonical_name: Sequelize
+    category: library
+    aliases: [sequelize]
+
+  - slug: drizzle
+    canonical_name: Drizzle ORM
+    category: library
+    aliases: [drizzle, drizzle-orm]
+
+  - slug: hibernate
+    canonical_name: Hibernate
+    category: library
+    aliases: [hibernate, hibernate-core]
+
+  # ── Cloud & DevOps ─────────────────────────────────────────
+  - slug: aws
+    canonical_name: AWS
+    category: platform
+    aliases: [aws, amazon web services, boto3, aws-sdk, "@aws-sdk/client-s3"]
+
+  - slug: gcp
+    canonical_name: Google Cloud
+    category: platform
+    aliases: [gcp, google cloud, google-cloud, gcloud]
+
+  - slug: azure
+    canonical_name: Azure
+    category: platform
+    aliases: [azure, microsoft azure]
+
+  - slug: docker
+    canonical_name: Docker
+    category: tool
+    aliases: [docker, dockerfile, docker-compose]
+
+  - slug: kubernetes
+    canonical_name: Kubernetes
+    category: platform
+    aliases: [kubernetes, k8s, kubectl]
+
+  - slug: terraform
+    canonical_name: Terraform
+    category: tool
+    aliases: [terraform, tf, hcl]
+
+  - slug: ansible
+    canonical_name: Ansible
+    category: tool
+    aliases: [ansible]
+
+  - slug: pulumi
+    canonical_name: Pulumi
+    category: tool
+    aliases: [pulumi]
+
+  - slug: helm
+    canonical_name: Helm
+    category: tool
+    aliases: [helm]
+
+  - slug: nginx
+    canonical_name: Nginx
+    category: platform
+    aliases: [nginx]
+
+  - slug: apache
+    canonical_name: Apache HTTP Server
+    category: platform
+    aliases: [apache, httpd]
+
+  - slug: github-actions
+    canonical_name: GitHub Actions
+    category: tool
+    aliases: [github-actions, github actions, actions]
+
+  - slug: gitlab-ci
+    canonical_name: GitLab CI
+    category: tool
+    aliases: [gitlab-ci, gitlab ci]
+
+  - slug: jenkins
+    canonical_name: Jenkins
+    category: tool
+    aliases: [jenkins]
+
+  - slug: circleci
+    canonical_name: CircleCI
+    category: tool
+    aliases: [circleci, circle-ci]
+
+  - slug: prometheus
+    canonical_name: Prometheus
+    category: tool
+    aliases: [prometheus]
+
+  - slug: grafana
+    canonical_name: Grafana
+    category: tool
+    aliases: [grafana]
+
+  - slug: datadog
+    canonical_name: Datadog
+    category: tool
+    aliases: [datadog, dd-trace]
+
+  - slug: sentry
+    canonical_name: Sentry
+    category: tool
+    aliases: [sentry, "@sentry/node", "@sentry/react", sentry-sdk]
+
+  - slug: rabbitmq
+    canonical_name: RabbitMQ
+    category: platform
+    aliases: [rabbitmq, pika, amqplib]
+
+  - slug: kafka
+    canonical_name: Apache Kafka
+    category: platform
+    aliases:
+      [
+        kafka,
+        apache-kafka,
+        confluent-kafka,
+        kafkajs,
+        kafka-python,
+        kafka streams,
+        kafka-connect,
+        schema-registry,
+      ]
+
+  - slug: pulsar
+    canonical_name: Apache Pulsar
+    category: platform
+    aliases: [pulsar, apache-pulsar]
+
+  - slug: nats
+    canonical_name: NATS
+    category: platform
+    aliases: [nats, "nats.io", nats-streaming]
+
+  - slug: flink
+    canonical_name: Apache Flink
+    category: platform
+    aliases: [flink, apache-flink, pyflink]
+
+  - slug: beam
+    canonical_name: Apache Beam
+    category: platform
+    aliases: [beam, apache-beam, apache beam]
+
+  - slug: debezium
+    canonical_name: Debezium
+    category: tool
+    aliases: [debezium, cdc, change-data-capture]
+
+  - slug: event-driven
+    canonical_name: Event-Driven Architecture
+    category: skill
+    aliases:
+      [event-driven, event driven, event-driven architecture, eda, event sourcing]
+
+  - slug: graphql
+    canonical_name: GraphQL
+    category: library
+    aliases: [graphql, apollo, "@apollo/client", apollo-server, strawberry, graphene]
+
+  - slug: grpc
+    canonical_name: gRPC
+    category: library
+    aliases: [grpc, "@grpc/grpc-js", grpcio]
+
+  - slug: websocket
+    canonical_name: WebSocket
+    category: library
+    aliases: [websocket, websockets, socket.io, socketio, ws]
+
+  - slug: trpc
+    canonical_name: tRPC
+    category: library
+    aliases: [trpc, "@trpc/server", "@trpc/client"]
+
+  - slug: zod
+    canonical_name: Zod
+    category: library
+    aliases: [zod]
+
+  # ── Data / classical ML ─────────────────────────────────────
+  - slug: pandas
+    canonical_name: Pandas
+    category: library
+    aliases: [pandas]
+
+  - slug: numpy
+    canonical_name: NumPy
+    category: library
+    aliases: [numpy, np]
+
+  - slug: scikit-learn
+    canonical_name: scikit-learn
+    category: library
+    aliases: [scikit-learn, sklearn, scikit_learn]
+
+  - slug: tensorflow
+    canonical_name: TensorFlow
+    category: library
+    aliases: [tensorflow, keras]
+
+  - slug: pytorch
+    canonical_name: PyTorch
+    category: library
+    aliases: [pytorch, torch]
+
+  - slug: huggingface
+    canonical_name: Hugging Face
+    category: library
+    aliases: [huggingface, transformers, huggingface-hub, datasets, sentence-transformers]
+
+  - slug: spark
+    canonical_name: Apache Spark
+    category: platform
+    aliases: [spark, pyspark, apache-spark]
+
+  - slug: airflow
+    canonical_name: Apache Airflow
+    category: tool
+    aliases: [airflow, apache-airflow]
+
+  - slug: prefect
+    canonical_name: Prefect
+    category: tool
+    aliases: [prefect]
+
+  - slug: dagster
+    canonical_name: Dagster
+    category: tool
+    aliases: [dagster]
+
+  - slug: dbt
+    canonical_name: dbt
+    category: tool
+    aliases: [dbt, dbt-core]
+
+  - slug: databricks
+    canonical_name: Databricks
+    category: platform
+    aliases: [databricks]
+
+  - slug: delta-lake
+    canonical_name: Delta Lake
+    category: platform
+    aliases: [delta-lake, deltalake, delta lake]
+
+  - slug: duckdb
+    canonical_name: DuckDB
+    category: platform
+    aliases: [duckdb]
+
+  - slug: apache-iceberg
+    canonical_name: Apache Iceberg
+    category: platform
+    aliases: [iceberg, apache-iceberg]
+
+  # ── GenAI / agents / LLMOps (high demand 2025–2026) ────────
+  - slug: generative-ai
+    canonical_name: Generative AI
+    category: skill
+    aliases: [generative-ai, genai, generative ai, gen ai]
+
+  - slug: llms
+    canonical_name: Large Language Models
+    category: skill
+    aliases: [llm, llms, large language models, language models]
+
+  - slug: prompt-engineering
+    canonical_name: Prompt Engineering
+    category: skill
+    aliases: [prompt-engineering, prompt engineering, prompting, system prompts]
+
+  - slug: rag
+    canonical_name: RAG
+    category: skill
+    aliases:
+      [
+        rag,
+        retrieval-augmented generation,
+        retrieval augmented generation,
+        rag pipeline,
+      ]
+
+  - slug: ai-agents
+    canonical_name: AI Agents
+    category: skill
+    aliases:
+      [
+        ai-agents,
+        ai agents,
+        agentic,
+        agentic ai,
+        agentic architecture,
+        multi-agent,
+        tool calling,
+        function calling,
+        agent loop,
+      ]
+
+  - slug: langchain
+    canonical_name: LangChain
+    category: library
+    aliases:
+      [
+        langchain,
+        langchain-core,
+        langchain-community,
+        langchain-openai,
+        langchain-anthropic,
+      ]
+
+  - slug: langgraph
+    canonical_name: LangGraph
+    category: library
+    aliases: [langgraph, langgraph-sdk, langgraph-checkpoint]
+
+  - slug: llamaindex
+    canonical_name: LlamaIndex
+    category: library
+    aliases: [llamaindex, llama-index, llama_index]
+
+  - slug: crewai
+    canonical_name: CrewAI
+    category: library
+    aliases: [crewai, crew-ai]
+
+  - slug: autogen
+    canonical_name: AutoGen
+    category: library
+    aliases: [autogen, pyautogen, microsoft-autogen]
+
+  - slug: semantic-kernel
+    canonical_name: Semantic Kernel
+    category: library
+    aliases: [semantic-kernel, semantickernel]
+
+  - slug: haystack
+    canonical_name: Haystack
+    category: library
+    aliases: [haystack, farm-haystack]
+
+  - slug: mcp
+    canonical_name: Model Context Protocol
+    category: skill
+    aliases:
+      [mcp, model context protocol, model-context-protocol, mcp-server, mcp-client]
+
+  - slug: openai
+    canonical_name: OpenAI
+    category: library
+    aliases: [openai, openai-python, gpt, gpt-4, gpt-4o]
+
+  - slug: anthropic
+    canonical_name: Anthropic
+    category: library
+    aliases: [anthropic, claude, claude-api, anthropic-sdk]
+
+  - slug: gemini
+    canonical_name: Google Gemini
+    category: library
+    aliases: [gemini, google-gemini, google-genai, vertex-ai]
+
+  - slug: ollama
+    canonical_name: Ollama
+    category: tool
+    aliases: [ollama]
+
+  - slug: vllm
+    canonical_name: vLLM
+    category: tool
+    aliases: [vllm, vllm-openai]
+
+  - slug: pinecone
+    canonical_name: Pinecone
+    category: platform
+    aliases: [pinecone]
+
+  - slug: weaviate
+    canonical_name: Weaviate
+    category: platform
+    aliases: [weaviate]
+
+  - slug: chroma
+    canonical_name: Chroma
+    category: platform
+    aliases: [chroma, chromadb]
+
+  - slug: milvus
+    canonical_name: Milvus
+    category: platform
+    aliases: [milvus, pymilvus]
+
+  - slug: qdrant
+    canonical_name: Qdrant
+    category: platform
+    aliases: [qdrant]
+
+  - slug: faiss
+    canonical_name: FAISS
+    category: library
+    aliases: [faiss, faiss-cpu, faiss-gpu]
+
+  - slug: pgvector
+    canonical_name: pgvector
+    category: library
+    aliases: [pgvector, pg-vector]
+
+  - slug: embeddings
+    canonical_name: Embeddings
+    category: skill
+    aliases: [embeddings, embedding models, text-embedding]
+
+  - slug: fine-tuning
+    canonical_name: LLM Fine-tuning
+    category: skill
+    aliases: [fine-tuning, finetuning, lora, qlora, peft, instruction tuning]
+
+  - slug: llm-evaluation
+    canonical_name: LLM Evaluation
+    category: skill
+    aliases: [llm-evaluation, llm evals, ragas, deepeval, prompt evaluation]
+
+  - slug: langsmith
+    canonical_name: LangSmith
+    category: tool
+    aliases: [langsmith]
+
+  - slug: langfuse
+    canonical_name: Langfuse
+    category: tool
+    aliases: [langfuse]
+
+  - slug: mlflow
+    canonical_name: MLflow
+    category: tool
+    aliases: [mlflow]
+
+  - slug: mlops
+    canonical_name: MLOps
+    category: skill
+    aliases: [mlops, ml-ops, modelops, llmops, llm-ops]
+
+  - slug: ai-engineering
+    canonical_name: AI Engineering
+    category: skill
+    aliases: [ai-engineering, ai engineering, applied ai]
+
+  # ── Platform / reliability / observability ─────────────────
+  - slug: platform-engineering
+    canonical_name: Platform Engineering
+    category: skill
+    aliases: [platform-engineering, platform engineering, developer platform]
+
+  - slug: sre
+    canonical_name: Site Reliability Engineering
+    category: skill
+    aliases: [sre, site reliability, site-reliability-engineering]
+
+  - slug: distributed-systems
+    canonical_name: Distributed Systems
+    category: skill
+    aliases: [distributed-systems, distributed systems, system design]
+
+  - slug: temporal
+    canonical_name: Temporal
+    category: platform
+    aliases: [temporal, temporalio]
+
+  - slug: opentelemetry
+    canonical_name: OpenTelemetry
+    category: tool
+    aliases: [opentelemetry, otel, open-telemetry]
+
+  - slug: elk
+    canonical_name: ELK Stack
+    category: tool
+    aliases: [elk, elk stack, logstash, kibana]
+
+  - slug: argocd
+    canonical_name: Argo CD
+    category: tool
+    aliases: [argocd, argo-cd, argo cd]
+
+  - slug: istio
+    canonical_name: Istio
+    category: tool
+    aliases: [istio, service-mesh]
+
+  - slug: bun
+    canonical_name: Bun
     category: runtime
-    aliases: [node, nodejs, node.js, "node.js"]
+    aliases: [bun]
+
+  - slug: deno
+    canonical_name: Deno
+    category: runtime
+    aliases: [deno]
+
+  - slug: supabase
+    canonical_name: Supabase
+    category: platform
+    aliases: [supabase]
+
+  - slug: neon
+    canonical_name: Neon
+    category: platform
+    aliases: [neon, "neon.tech"]
+
+  # ── Common tooling / practices ─────────────────────────────
+  - slug: git
+    canonical_name: Git
+    category: tool
+    aliases: [git]
+
+  - slug: linux
+    canonical_name: Linux
+    category: platform
+    aliases: [linux, unix]
+
+  - slug: rest-api
+    canonical_name: REST API
+    category: skill
+    aliases: [rest, rest-api, restful, rest api]
+
+  - slug: microservices
+    canonical_name: Microservices
+    category: skill
+    aliases: [microservices, microservice]
+
+  - slug: ci-cd
+    canonical_name: CI/CD
+    category: skill
+    aliases: [ci/cd, cicd, continuous-integration, continuous-delivery]
+
+  - slug: testing
+    canonical_name: Software Testing
+    category: skill
+    aliases: [testing, unit-testing, integration-testing, tdd]
+
+  - slug: pytest
+    canonical_name: pytest
+    category: tool
+    aliases: [pytest]
+
+  - slug: unittest
+    canonical_name: unittest
+    category: tool
+    aliases: [unittest]
+
+  - slug: junit
+    canonical_name: JUnit
+    category: tool
+    aliases: [junit, junit5, junit-jupiter]
+
+  - slug: mocha
+    canonical_name: Mocha
+    category: tool
+    aliases: [mocha]
+
+  - slug: rspec
+    canonical_name: RSpec
+    category: tool
+    aliases: [rspec]
+
+  - slug: uv
+    canonical_name: uv
+    category: tool
+    aliases: [uv]
+
+  - slug: poetry
+    canonical_name: Poetry
+    category: tool
+    aliases: [poetry]
+
+  - slug: pip
+    canonical_name: pip
+    category: tool
+    aliases: [pip]
+
+  - slug: npm
+    canonical_name: npm
+    category: tool
+    aliases: [npm]
+
+  - slug: yarn
+    canonical_name: Yarn
+    category: tool
+    aliases: [yarn]
+
+  - slug: pnpm
+    canonical_name: pnpm
+    category: tool
+    aliases: [pnpm]
+
+  - slug: cargo
+    canonical_name: Cargo
+    category: tool
+    aliases: [cargo]
+
+  - slug: maven
+    canonical_name: Maven
+    category: tool
+    aliases: [maven, mvn]
+
+  - slug: gradle
+    canonical_name: Gradle
+    category: tool
+    aliases: [gradle]
+
+  - slug: composer
+    canonical_name: Composer
+    category: tool
+    aliases: [composer]
+
+  - slug: bundler
+    canonical_name: Bundler
+    category: tool
+    aliases: [bundler, bundle]

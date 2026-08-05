@@ -13,35 +13,40 @@ from app.helpers.github_api import (
     list_repo_commits,
     list_repos,
 )
-from app.helpers.manifests import all_package_names, parse_package_json
+from app.helpers.manifests import collect_repo_manifests, iter_manifest_packages
 from app.helpers.skill_resolve import resolve_alias
 from app.models import GithubCommit, GithubConnection, GithubRepo
 from app.models.user_skill import RepoSkill
 from app.schemas.github_repo import GithubRepoResponse
 
 
-def _manfist_to_repo_skills(pkg: dict, db: Session, repo_id: int):
-    for name in all_package_names(pkg):
+def _manifests_to_repo_skills(manifests: dict, db: Session, repo_id: int):
+    # Same skill can appear from multiple packages/files in one pass.
+    # Dedupe by skill_id so we never double-INSERT before flush.
+    by_skill: dict[int, tuple[str, str]] = {}
+    for name, filename in iter_manifest_packages(manifests):
         skill = resolve_alias(db, name)
         if not skill:
-            continue  # unknown package — skip for now
-        # upsert: same (repo, skill, source) pe overwrite
+            continue
+        by_skill.setdefault(skill.id, (name, filename))
+
+    for skill_id, (name, filename) in by_skill.items():
         row = db.scalar(
             select(RepoSkill).where(
                 RepoSkill.repo_id == repo_id,
-                RepoSkill.skill_id == skill.id,
+                RepoSkill.skill_id == skill_id,
                 RepoSkill.source == "manifest",
             )
         )
         if row is None:
             row = RepoSkill(
                 repo_id=repo_id,
-                skill_id=skill.id,
+                skill_id=skill_id,
                 source="manifest",
             )
             db.add(row)
         row.weight = Decimal("0.900")
-        row.detail = {"package": name, "file": "package.json"}
+        row.detail = {"package": name, "file": filename}
 
 
 def _language_to_repo_skills(
@@ -51,26 +56,30 @@ def _language_to_repo_skills(
 ):
     total_bytes = sum(int(v) for v in languages.values() if v) or 1
 
+    by_skill: dict[int, tuple[str, int]] = {}
     for lang_name, bytes_count in languages.items():
         skill = resolve_alias(db, lang_name)
         if not skill:
             continue
+        prev = by_skill.get(skill.id)
+        if prev is None or int(bytes_count) > prev[1]:
+            by_skill[skill.id] = (lang_name, int(bytes_count))
 
-        share = Decimal(int(bytes_count)) / Decimal(total_bytes)
-        # weight: language evidence strong, scaled a bit by share
+    for skill_id, (lang_name, bytes_count) in by_skill.items():
+        share = Decimal(bytes_count) / Decimal(total_bytes)
         weight = min(Decimal("0.950"), Decimal("0.500") + share)
 
         row = db.scalar(
             select(RepoSkill).where(
                 RepoSkill.repo_id == repo_id,
-                RepoSkill.skill_id == skill.id,
+                RepoSkill.skill_id == skill_id,
                 RepoSkill.source == "language",
             )
         )
         if row is None:
             row = RepoSkill(
                 repo_id=repo_id,
-                skill_id=skill.id,
+                skill_id=skill_id,
                 source="language",
             )
             db.add(row)
@@ -78,7 +87,7 @@ def _language_to_repo_skills(
         row.weight = weight.quantize(Decimal("0.001"))
         row.detail = {
             "language": lang_name,
-            "bytes": int(bytes_count),
+            "bytes": bytes_count,
             "share": float(share),
         }
 
@@ -178,22 +187,17 @@ def sync_repos(user_id: int, db: Session) -> dict:
             existing.readme_text = fetch_repo_readme(token, repo_name)
             synced_commits += _upsert_commits(db, repo_row=existing, access_token=token)
 
-            manifests: dict = {}
-            raw_pkg = fetch_repo_file(token, repo_name, "package.json")
-
-            if raw_pkg:
-                parsed = parse_package_json(raw_pkg)
-                if parsed:
-                    manifests["package.json"] = parsed
+            manifests = collect_repo_manifests(
+                token, repo_name, fetch_file=fetch_repo_file
+            )
             existing.manifests = manifests or None
 
             if not existing.is_fork:
-                # Menifest --> repo skills
-                pkg = (existing.manifests or {}).get("package.json")
-                if pkg:
-                    _manfist_to_repo_skills(pkg=pkg, db=db, repo_id=existing.id)
+                if manifests:
+                    _manifests_to_repo_skills(
+                        manifests=manifests, db=db, repo_id=existing.id
+                    )
 
-                # languages --> repo skills
                 languages = existing.languages or {}
                 _language_to_repo_skills(
                     languages=languages, db=db, repo_id=existing.id
