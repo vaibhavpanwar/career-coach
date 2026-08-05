@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -12,8 +13,10 @@ from app.helpers.github_api import (
     list_repo_commits,
     list_repos,
 )
-from app.helpers.manifests import parse_package_json
+from app.helpers.manifests import all_package_names, parse_package_json
+from app.helpers.skill_resolve import resolve_alias
 from app.models import GithubCommit, GithubConnection, GithubRepo
+from app.models.user_skill import RepoSkill
 from app.schemas.github_repo import GithubRepoResponse
 
 
@@ -119,6 +122,64 @@ def sync_repos(user_id: int, db: Session) -> dict:
                 if parsed:
                     manifests["package.json"] = parsed
             existing.manifests = manifests or None
+
+            # Menifest --> repo skills
+            pkg = (existing.manifests or {}).get("package.json")
+            if pkg:
+                for name in all_package_names(pkg):
+                    skill = resolve_alias(db, name)
+                    if not skill:
+                        continue  # unknown package — skip for now
+                    # upsert: same (repo, skill, source) pe overwrite
+                    row = db.scalar(
+                        select(RepoSkill).where(
+                            RepoSkill.repo_id == existing.id,
+                            RepoSkill.skill_id == skill.id,
+                            RepoSkill.source == "manifest",
+                        )
+                    )
+                    if row is None:
+                        row = RepoSkill(
+                            repo_id=existing.id,
+                            skill_id=skill.id,
+                            source="manifest",
+                        )
+                        db.add(row)
+                    row.weight = Decimal("0.900")
+                    row.detail = {"package": name, "file": "package.json"}
+            # languages --> repo skills
+            languages = existing.languages or {}
+            total_bytes = sum(int(v) for v in languages.values() if v) or 1
+
+            for lang_name, bytes_count in languages.items():
+                skill = resolve_alias(db, lang_name)
+                if not skill:
+                    continue
+
+                share = Decimal(int(bytes_count)) / Decimal(total_bytes)
+                # weight: language evidence strong, scaled a bit by share
+                weight = min(Decimal("0.950"), Decimal("0.500") + share)
+
+                row = db.scalar(
+                    select(RepoSkill).where(
+                        RepoSkill.repo_id == existing.id,
+                        RepoSkill.skill_id == skill.id,
+                        RepoSkill.source == "language",
+                    )
+                )
+                if row is None:
+                    row = RepoSkill(
+                        repo_id=existing.id,
+                        skill_id=skill.id,
+                        source="language",
+                    )
+                    db.add(row)
+                row.weight = weight.quantize(Decimal("0.001"))
+                row.detail = {
+                    "language": lang_name,
+                    "bytes": int(bytes_count),
+                    "share": float(share),
+                }
 
             synced_repos += 1
 

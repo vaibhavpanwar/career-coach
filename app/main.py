@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
+from app.api.routes.proof_profile import router as proof_profile_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.profile import router as profile_router
 from app.api.routes.resume import router as resume_router
@@ -62,6 +63,7 @@ app.include_router(github_repo_router)
 app.include_router(career_memory_router)
 app.include_router(user_job_router)
 app.include_router(mentor_router)
+app.include_router(proof_profile_router)
 
 
 @app.get("/health")
