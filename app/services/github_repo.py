@@ -3,7 +3,7 @@ from decimal import Decimal
 import re
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.orm import Session, selectinload
 
 from app.helpers.crypto import get_github_access_token
@@ -70,6 +70,23 @@ _DESC_SKIP = {
 }
 
 
+def _prune_repo_skills(
+    db: Session,
+    *,
+    repo_id: int,
+    source: str,
+    keep_skill_ids: set[int],
+) -> None:
+    """Delete rows for this repo+source whose skill is no longer signaled."""
+    stmt = delete(RepoSkill).where(
+        RepoSkill.repo_id == repo_id,
+        RepoSkill.source == source,
+    )
+    if keep_skill_ids:
+        stmt = stmt.where(RepoSkill.skill_id.not_in(keep_skill_ids))
+    db.execute(stmt)
+
+
 def _description_to_repo_skills(
     description: str | None,
     db: Session,
@@ -80,6 +97,12 @@ def _description_to_repo_skills(
     resolve each against aliases. Avoids full substring scan noise.
     """
     if not description or not description.strip():
+        _prune_repo_skills(
+            db,
+            repo_id=repo_id,
+            source="description",
+            keep_skill_ids=set(),
+        )
         return
     text = description.strip().lower()
     # tokens: words + keep things like next.js / c++
@@ -116,6 +139,13 @@ def _description_to_repo_skills(
         row.weight = Decimal("0.400")
         row.detail = {"matched": matched}
 
+    _prune_repo_skills(
+        db,
+        repo_id=repo_id,
+        source="description",
+        keep_skill_ids=set(by_skill.keys()),
+    )
+
 
 def _topics_to_repo_skills(
     topics: list | None,
@@ -150,6 +180,13 @@ def _topics_to_repo_skills(
         row.weight = Decimal("0.550")
         row.detail = {"topic": topic}
 
+    _prune_repo_skills(
+        db,
+        repo_id=repo_id,
+        source="topics",
+        keep_skill_ids=set(by_skill.keys()),
+    )
+
 
 def _manifests_to_repo_skills(manifests: dict, db: Session, repo_id: int):
     # Same skill can appear from multiple packages/files in one pass.
@@ -178,6 +215,13 @@ def _manifests_to_repo_skills(manifests: dict, db: Session, repo_id: int):
             db.add(row)
         row.weight = Decimal("0.900")
         row.detail = {"package": name, "file": filename}
+
+    _prune_repo_skills(
+        db,
+        repo_id=repo_id,
+        source="manifest",
+        keep_skill_ids=set(by_skill.keys()),
+    )
 
 
 def _language_to_repo_skills(
@@ -221,6 +265,13 @@ def _language_to_repo_skills(
             "bytes": bytes_count,
             "share": float(share),
         }
+
+    _prune_repo_skills(
+        db,
+        repo_id=repo_id,
+        source="language",
+        keep_skill_ids=set(by_skill.keys()),
+    )
 
 
 def _parse_github_datetime(value: str | None) -> datetime | None:
@@ -324,10 +375,9 @@ def sync_repos(user_id: int, db: Session) -> dict:
             existing.manifests = manifests or None
 
             if not existing.is_fork:
-                if manifests:
-                    _manifests_to_repo_skills(
-                        manifests=manifests, db=db, repo_id=existing.id
-                    )
+                _manifests_to_repo_skills(
+                    manifests=manifests or {}, db=db, repo_id=existing.id
+                )
 
                 languages = existing.languages or {}
                 _language_to_repo_skills(
@@ -341,6 +391,8 @@ def sync_repos(user_id: int, db: Session) -> dict:
                     db=db,
                     repo_id=existing.id,
                 )
+            else:
+                db.execute(delete(RepoSkill).where(RepoSkill.repo_id == existing.id))
 
             synced_repos += 1
 
