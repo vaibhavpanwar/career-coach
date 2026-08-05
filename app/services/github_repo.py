@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+import re
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -18,6 +19,136 @@ from app.helpers.skill_resolve import resolve_alias
 from app.models import GithubCommit, GithubConnection, GithubRepo
 from app.models.user_skill import RepoSkill
 from app.schemas.github_repo import GithubRepoResponse
+
+
+_DESC_SKIP = {
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "for",
+    "to",
+    "of",
+    "in",
+    "on",
+    "with",
+    "is",
+    "are",
+    "as",
+    "by",
+    "from",
+    "at",
+    "it",
+    "this",
+    "that",
+    "app",
+    "apps",
+    "api",
+    "web",
+    "code",
+    "project",
+    "tool",
+    "tools",
+    "simple",
+    "mini",
+    "demo",
+    "test",
+    "my",
+    "using",
+    "based",
+    "c",
+    "r",
+    "go",
+    "ai",
+    "ml",
+    "os",
+    "ci",
+    "cd",
+    "ui",
+    "ux",
+}
+
+
+def _description_to_repo_skills(
+    description: str | None,
+    db: Session,
+    repo_id: int,
+):
+    """
+    Cheap match: split description into tokens / simple phrases,
+    resolve each against aliases. Avoids full substring scan noise.
+    """
+    if not description or not description.strip():
+        return
+    text = description.strip().lower()
+    # tokens: words + keep things like next.js / c++
+    tokens = set(re.findall(r"[a-z0-9][a-z0-9.+#/-]*", text))
+    # also try 2-word phrases for "react native", "node.js" style
+    words = re.findall(r"[a-z0-9.+#/-]+", text)
+    for i in range(len(words) - 1):
+        tokens.add(f"{words[i]} {words[i + 1]}")
+    by_skill: dict[int, str] = {}
+    for token in tokens:
+        if token in _DESC_SKIP:
+            continue
+        if len(token) < 3 and token not in {"c++", "c#"}:
+            continue
+        skill = resolve_alias(db, token)
+        if not skill:
+            continue
+        by_skill.setdefault(skill.id, token)
+    for skill_id, matched in by_skill.items():
+        row = db.scalar(
+            select(RepoSkill).where(
+                RepoSkill.repo_id == repo_id,
+                RepoSkill.skill_id == skill_id,
+                RepoSkill.source == "description",
+            )
+        )
+        if row is None:
+            row = RepoSkill(
+                repo_id=repo_id,
+                skill_id=skill_id,
+                source="description",
+            )
+            db.add(row)
+        row.weight = Decimal("0.400")
+        row.detail = {"matched": matched}
+
+
+def _topics_to_repo_skills(
+    topics: list | None,
+    db: Session,
+    repo_id: int,
+):
+    by_skill: dict[int, str] = {}
+    for topic in topics or []:
+        if not topic or not str(topic).strip():
+            continue
+        raw = str(topic).strip()
+        skill = resolve_alias(db, raw)
+        if not skill:
+            continue
+        by_skill.setdefault(skill.id, raw.lower())
+
+    for skill_id, topic in by_skill.items():
+        row = db.scalar(
+            select(RepoSkill).where(
+                RepoSkill.repo_id == repo_id,
+                RepoSkill.skill_id == skill_id,
+                RepoSkill.source == "topics",
+            )
+        )
+        if row is None:
+            row = RepoSkill(
+                repo_id=repo_id,
+                skill_id=skill_id,
+                source="topics",
+            )
+            db.add(row)
+        row.weight = Decimal("0.550")
+        row.detail = {"topic": topic}
 
 
 def _manifests_to_repo_skills(manifests: dict, db: Session, repo_id: int):
@@ -201,6 +332,14 @@ def sync_repos(user_id: int, db: Session) -> dict:
                 languages = existing.languages or {}
                 _language_to_repo_skills(
                     languages=languages, db=db, repo_id=existing.id
+                )
+                _topics_to_repo_skills(
+                    topics=existing.topics, db=db, repo_id=existing.id
+                )
+                _description_to_repo_skills(
+                    description=existing.description,
+                    db=db,
+                    repo_id=existing.id,
                 )
 
             synced_repos += 1
