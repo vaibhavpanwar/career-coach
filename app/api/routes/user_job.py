@@ -6,7 +6,7 @@ from app.database.session import get_db
 from app.models.user_job import JobStatus
 from app.schemas.user_job import (
     EvaluateJobRequest,
-    JSearchJobResponse,
+    RankedJobsResponse,
     UserJobRequest,
     UserJobResponse,
 )
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
 @router.get("/search")
 def fetch_user_jobs(
     user=Depends(get_current_user), db: Session = Depends(get_db)
-) -> JSearchJobResponse:
+) -> RankedJobsResponse:
     return fetch_user_jobs_service(user_id=user.id, db=db)
 
 

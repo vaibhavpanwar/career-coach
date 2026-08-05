@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
@@ -56,19 +57,23 @@ class JobMatchResult(BaseModel):
     )
 
 
-# @TODO-Later --> will address this later with lite llm job matching on recomendation only and will persist on redis rather than db
-# class RankedJob(JSearchJob):
-#     """Search result + match (Stateless)"""
+class RankedJobItem(BaseModel):
+    """One feed listing + deterministic Proof Profile overlap."""
 
-#     match_score: int
-#     match_summary: str
-#     missing_skills: list[str] = Field(default_factory=list)
-#     recommendations: list[str] = Field(default_factory=list)
+    job: JSearchJob
+    overlap_score: Decimal
+    strong_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+    insufficient_description: bool = False
 
 
-# class RankedJobsResponse(BaseModel):
-#     jobs: list[RankedJob] = Field(default_factory=list)
-#     query: str | None = None
+class RankedJobsResponse(BaseModel):
+    query: str
+    country: str
+    role_source: str
+    result_count: int
+    provider_ms: int | None = None
+    jobs: list[RankedJobItem] = Field(default_factory=list)
 
 
 class UserJobRequest(BaseModel):
@@ -105,6 +110,7 @@ class UserJobResponse(BaseModel):
     missing_skills: list[str] | None = None
     recommendations: list[str] | None = None
     evaluated_at: datetime | None = None
+    overlap_score: Decimal | None = None
 
     applied_at: datetime | None = None
     created_at: datetime

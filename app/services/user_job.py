@@ -1,11 +1,13 @@
+import time
 from datetime import datetime, timezone
-from time import time
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.helpers.job_match import evaluate_job_match
+from app.helpers.job_rank import rank_jobs
 from app.helpers.jsearch_api import search_jobs
 from app.models import JobSearch
 from app.models.career_memory import CareerMemory
@@ -15,16 +17,11 @@ from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import (
     EvaluateJobRequest,
     JSearchJob,
-    JSearchJobResponse,
+    RankedJobItem,
+    RankedJobsResponse,
     UserJobRequest,
     UserJobResponse,
 )
-
-
-def _overlap_score(memory: CareerMemoryResponse, job) -> int:
-    text = f"{job.job_title} {job.job_description or ''}".lower()
-    skills = [s.lower() for s in (memory.skills or [])]
-    return sum(1 for s in skills if s and s in text)
 
 
 def _build_search_query(
@@ -80,7 +77,14 @@ def _location_from_job(job: JSearchJob) -> str | None:
     return ", ".join(parts) if parts else None
 
 
-def _upsert_jsearch_job(user_id: int, job: JSearchJob, db: Session) -> UserJob:
+def _upsert_jsearch_job(
+    user_id: int,
+    job: JSearchJob,
+    db: Session,
+    *,
+    overlap_score: Decimal | None = None,
+    required_skill_ids: list[int] | None = None,
+) -> UserJob:
     """Insert or refresh snapshot fields. Never overwrite status / LLM eval."""
     existing = db.scalar(
         select(UserJob).where(
@@ -114,6 +118,8 @@ def _upsert_jsearch_job(user_id: int, job: JSearchJob, db: Session) -> UserJob:
             salary_min=salary_min,
             salary_max=salary_max,
             salary_period=job.job_salary_period,
+            overlap_score=overlap_score,
+            required_skill_ids=required_skill_ids,
             raw_payload=raw,
         )
         db.add(row)
@@ -132,6 +138,8 @@ def _upsert_jsearch_job(user_id: int, job: JSearchJob, db: Session) -> UserJob:
     existing.salary_min = salary_min
     existing.salary_max = salary_max
     existing.salary_period = job.job_salary_period
+    existing.overlap_score = overlap_score
+    existing.required_skill_ids = required_skill_ids
     existing.raw_payload = raw
     existing.source = "jsearch"
     return existing
@@ -198,7 +206,7 @@ def update_job_status(
     return UserJobResponse.model_validate(job_exists)
 
 
-def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
+def fetch_user_jobs(user_id: int, db: Session) -> RankedJobsResponse:
     profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
     career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
 
@@ -225,15 +233,16 @@ def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
     )
     provider_ms = int((time.perf_counter() - t0) * 1000)
 
-    jobs = result.data.jobs[:20]
+    ranked = rank_jobs(result.data.jobs, user_id, db)
 
-    # temp ranking — next task: user_skills weighted overlap
-    if memory:
-        jobs.sort(key=lambda j: _overlap_score(memory, j), reverse=True)
-    result.data.jobs = jobs
-
-    for job in jobs:
-        _upsert_jsearch_job(user_id, job, db)
+    for r in ranked:
+        _upsert_jsearch_job(
+            user_id,
+            r.job,
+            db,
+            overlap_score=r.overlap_score,
+            required_skill_ids=r.matched_skill_ids,
+        )
 
     db.add(
         JobSearch(
@@ -241,13 +250,29 @@ def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
             query=query,
             country=country,
             params={**params, "role_source": role_source},
-            result_count=len(jobs),
+            result_count=len(ranked),
             provider_ms=provider_ms,
         )
     )
     db.commit()
 
-    return result
+    return RankedJobsResponse(
+        query=query,
+        country=country,
+        role_source=role_source,
+        result_count=len(ranked),
+        provider_ms=provider_ms,
+        jobs=[
+            RankedJobItem(
+                job=r.job,
+                overlap_score=r.overlap_score,
+                strong_skills=r.strong_skills,
+                missing_skills=r.missing_skills,
+                insufficient_description=r.insufficient_description,
+            )
+            for r in ranked
+        ],
+    )
 
 
 def evaluate_job(
