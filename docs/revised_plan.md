@@ -217,7 +217,7 @@ This is boring, high-leverage data — it is what makes resolution accurate.
 id        BIGSERIAL PK
 repo_id   INT FK github_repos(id) ON DELETE CASCADE
 skill_id  INT FK skills(id) ON DELETE CASCADE
-source    VARCHAR(16) NOT NULL   -- language | manifest | readme | description
+source    VARCHAR(16) NOT NULL   -- language | manifest | topics | description | readme
 weight    NUMERIC(4,3) NOT NULL  -- confidence for this signal
 detail    JSONB NULL             -- {"bytes": 91234} | {"package": "next@14"}
 UNIQUE (repo_id, skill_id, source)
@@ -238,7 +238,7 @@ evidence_repo_count   INT     NOT NULL DEFAULT 0
 evidence_code_bytes   BIGINT  NOT NULL DEFAULT 0
 evidence_code_share   NUMERIC(5,4) NULL
 last_used_at          TIMESTAMPTZ NULL
-verdict               VARCHAR(16) NOT NULL  -- proven | hidden | unproven | weak
+verdict               VARCHAR(16) NOT NULL  -- proven | hidden | unproven | weak | attested
 confidence            NUMERIC(4,3) NOT NULL
 evidence              JSONB NOT NULL DEFAULT '[]'
 computed_at           TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -257,18 +257,12 @@ add  manifests        JSONB   NULL   -- parsed dependency files
 add  size_kb          INT     NULL
 add  topics           JSONB   NULL
 add  default_branch   VARCHAR(255) NULL
-add  skills_extracted_at TIMESTAMPTZ NULL
+add  skills_extracted_at TIMESTAMPTZ NULL   -- used later by README LLM (Phase X)
 ```
 
-**`resumes`** — provenance and dedupe.
-
-```
-add  content_hash                 VARCHAR(64) NULL   -- sha256 of extracted_text
-add  intelligence_model           VARCHAR(128) NULL
-add  intelligence_prompt_version  VARCHAR(64)  NULL
-add  analyzed_at                  TIMESTAMPTZ  NULL
-add  page_count                   INT          NULL
-```
+Resume provenance columns (`content_hash`, model/prompt version, etc.) and
+`POST /onboarding/resume` are **Phase X** — not required for the Proof Profile
+gate.
 
 ## Skill extraction, in precision order
 
@@ -279,58 +273,120 @@ add  page_count                   INT          NULL
    proof of Next.js in a way a README sentence never is.
 2. **Languages** — the existing `github_repos.languages` byte counts,
    mapped directly to language skills. Byte share becomes evidence weight.
-3. **Topics and description** — cheap string matching against aliases.
-4. **README via LLM — lowest weight, last resort.** Only for concepts that
-   have no manifest signal (architecture patterns, "tool-calling agent").
-   One call per repo, cached behind `skills_extracted_at`.
+3. **Topics and description** — cheap string matching against aliases
+   (description uses a skip-list for short/noisy tokens).
+4. **Resume work-ex / projects — career attestation.** Reuse saved
+   `resume.intelligence`: skills list = claims; experience bullets + project
+   technologies = evidence with sources `resume_experience` /
+   `resume_project`. Not code-proof — verdict `attested`.
+5. **README via LLM — Phase X.** Lowest weight, last resort. Deferred so
+   launch does not depend on the noisiest/costliest signal.
+
+During sync, prune stale `repo_skills` per `(repo, source)` so removed
+deps/topics do not leave ghost proof. Forks contribute no evidence; wipe
+any leftover fork `repo_skills`.
 
 ## Verdict rules
 
 ```
-resume_claimed AND evidence_repo_count > 0            -> proven
-NOT resume_claimed AND evidence_repo_count > 0        -> hidden
-resume_claimed AND evidence_repo_count == 0           -> unproven
-evidence only from readme, weight below threshold     -> weak
+github evidence + resume_claimed                         -> proven
+github evidence + NOT resume_claimed                     -> hidden
+NO github + career evidence (work-ex / projects)         -> attested
+resume_claimed + NO github + NO career                   -> unproven
+evidence only very weak weight (future readme)           -> weak
 ```
 
-Forked repos with no commits from the user contribute no evidence. Private
-repos count toward evidence but their names are never shown unless the user
-opts in.
+Forked repos contribute no evidence. Private repos count toward evidence but
+their names are never shown unless the user opts in (opt-in UI = Phase X).
 
 ## Endpoints
 
 ```
-GET   /proof-profile                 -> skills grouped by verdict, with evidence
-GET   /proof-profile/summary         -> the four Career Snapshot numbers
+GET   /proof-profile                 -> skills with verdict + evidence
+GET   /proof-profile/summary         -> snapshot counts (incl. attested)
 POST  /proof-profile/rebuild         -> recompute (Phase 6 makes this async)
 GET   /proof-profile/skills/{slug}   -> one skill, full evidence trail
-POST  /onboarding/resume             -> upload + extract + analyze + infer profile
 ```
 
-`POST /onboarding/resume` is the fast path: one multipart call that returns a
-usable profile. It supersedes the POST `/resume` → POST `/resume/analyze` →
-POST `/profile` → POST `/career-memory` sequence for new users. The
-individual endpoints stay for re-runs.
+`POST /onboarding/resume` is **Phase X**.
 
-## Error cases
+## Error cases (Phase 2 core)
 
 | Case | Behaviour |
 |---|---|
-| PDF has no text layer (scanned) | `RESUME_NO_TEXT_LAYER` with page count, suggest a text PDF. This is common and currently produces an empty analysis silently. |
-| PDF is encrypted | `RESUME_ENCRYPTED` |
-| File over 10 MB, or not a real PDF despite the extension | `RESUME_TOO_LARGE` / `RESUME_INVALID` — validate magic bytes, not just content type |
-| Resume re-uploaded unchanged | `content_hash` matches, skip the LLM call entirely |
-| GitHub rate limit hit mid-sync | Persist partial progress, return `GITHUB_RATE_LIMITED` with reset time; never leave a half-written repo row |
 | Repo empty, or no README, no manifests | Contributes zero evidence, not an error |
-| Manifest present but unparseable JSON | Log and skip that source; other sources still apply |
-| Alias not in registry | Park in an `unresolved` bucket surfaced to the admin view — this is the feedback loop that grows the registry |
-| No GitHub connected | Profile returns claims only, every skill `unproven`, with an explicit `evidence_available: false` flag so the UI can explain rather than accuse |
+| Manifest present but unparseable | Log and skip that source; other sources still apply |
+| No GitHub connected | Claims + career attestation still work; `evidence_available` true if resume intelligence exists |
+| Unique `(repo, skill, source)` on sync | Dedupe by `skill_id` before insert (pending session rows) |
+
+PDF hash dedupe, scanned/encrypted PDF codes, GitHub rate-limit partial
+persist, and unresolved-alias admin bucket → **Phase X**.
 
 ## Done when
 
-A user with a resume and GitHub gets a Proof Profile where every skill traces
-to a specific repo and signal, and the four snapshot numbers are reproducible
-from the database without calling an LLM.
+A user with a resume and/or GitHub gets a Proof Profile where skills trace to
+specific signals (manifest / language / topics / description / career),
+verdicts include `proven` | `hidden` | `attested` | `unproven`, and snapshot
+numbers are reproducible from the database without calling an LLM for rebuild.
+
+---
+
+# Phase X — Proof Profile polish (later)
+
+Not on the Week 1 critical path. Do when cost, onboarding friction, or coverage
+gaps show up in real use. Order inside this phase is flexible.
+
+## Resume provenance and analyze dedupe
+
+```
+resumes.add  content_hash                 VARCHAR(64) NULL
+resumes.add  intelligence_model           VARCHAR(128) NULL
+resumes.add  intelligence_prompt_version  VARCHAR(64)  NULL
+resumes.add  analyzed_at                  TIMESTAMPTZ  NULL
+resumes.add  page_count                   INT          NULL
+```
+
+- Same `content_hash` on re-upload → skip LLM analyze entirely
+- Store which model/prompt produced `intelligence` for re-runs when prompts change
+
+## Resume / PDF error envelope
+
+| Case | Behaviour |
+|---|---|
+| PDF has no text layer (scanned) | `RESUME_NO_TEXT_LAYER` + page count |
+| PDF encrypted | `RESUME_ENCRYPTED` |
+| Too large / not a real PDF | `RESUME_TOO_LARGE` / `RESUME_INVALID` (magic bytes) |
+
+## Onboarding fast path
+
+```
+POST /onboarding/resume  -> upload + extract + analyze + infer profile
+```
+
+One multipart call for new users; keep individual `/resume`, `/resume/analyze`,
+`/profile` endpoints for re-runs.
+
+## README via LLM (lowest weight)
+
+- Only for concepts with no manifest/language/topic signal
+- One call per repo, cached behind `github_repos.skills_extracted_at`
+- Source `readme`, weight below other signals; can feed `weak` verdict
+
+## Sync robustness
+
+- GitHub rate limit mid-sync → persist partial progress, return
+  `GITHUB_RATE_LIMITED` with reset time; never half-write a repo row
+- Private repo name display opt-in
+
+## Registry feedback loop
+
+- Alias not in seed → park in an `unresolved` bucket for admin / seed growth
+
+## Done when
+
+Re-analyze is cheap when the PDF is unchanged, onboarding is one call, README
+gaps can be filled without polluting high-confidence proof, and sync survives
+rate limits cleanly.
 
 ---
 
@@ -673,11 +729,16 @@ flowchart TD
     P4 --> P6["Phase 6: Background jobs"]
     P5 --> P6
     P6 --> P7["Phase 7: Evals + CI + README"]
+    P2 -.-> PX["Phase X: Proof Profile polish"]
 ```
 
 Phase 2 is the gate. Jobs ranking, the Gap Report, and the mentor's context
 all read from `user_skills`. If the Proof Profile is wrong, everything
 downstream is confidently wrong.
+
+Phase X is optional polish on Proof Profile (resume hash/onboarding, README
+LLM, rate-limit sync, unresolved aliases). It can run anytime after Phase 2
+without blocking Phase 3+.
 
 ## Weekly checkpoints
 

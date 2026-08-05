@@ -100,6 +100,20 @@
 - Next = **Phase 10**: embed existing long text (resume / README / saved JDs) + retrieve tool
 - Upload-first document vault still not core
 - See `docs/roadmap.md` Phase 10+
+- **Revised plan:** Phase 2 Proof Profile core done; leftover polish = **Phase X** in `docs/revised_plan.md`
+
+---
+
+## Revised plan — Phase 2 Proof Profile (what I learned)
+
+- Proof Profile ≠ LLM: entity resolution (aliases, manifests, set logic) is the product
+- Signal ladder by precision: manifest > language > topics > description > career attestation; README LLM last (Phase X)
+- `repo_skills` = evidence at source; `user_skills` = resolved verdict for the UI
+- Same skill, multiple packages/files → dedupe by `skill_id` before insert or UniqueViolation on flush
+- Sync must **prune** stale `(repo, source)` rows or ghost proof stays forever
+- Resume `intelligence.skills` = claims; work-ex bullets + project tech = `attested` (not fake `proven`)
+- No personal GitHub is a real segment — career evidence keeps the product honest for seniors
+- Ship the gate first; provenance/onboarding/README LLM/rate-limit = Phase X, not blockers
 
 ---
 
@@ -116,6 +130,23 @@ Ye topics is project ke baad deliberately practise karunga:
 
 ---
 
+## Weak points — SQLAlchemy & databases
+
+Proof Profile / sync me jo bar-bar atke — deliberate practise:
+
+- [ ] Session lifecycle: `flush` vs `commit` vs `rollback`; ek sync = ek transaction
+- [ ] Pending identity map: `select` DB dekhta hai, unflushed `db.add` nahi → duplicate INSERT / UniqueViolation
+- [ ] Upsert patterns: select-then-add vs `ON CONFLICT` / `postgresql.insert(...).on_conflict_do_update`
+- [ ] `UniqueConstraint` design: kyun `(repo_id, skill_id, source)` not just `(repo_id, skill_id)`
+- [ ] `delete()` / prune orphans jab source signal gayab ho
+- [ ] `db.execute(select(A, B)).all()` vs `scalars()` — join unpack galat mat karna
+- [ ] JSONB columns: mutate carefully; evidence lists rebuild pe overwrite
+- [ ] Alembic: additive columns, indexes, FK `ON DELETE CASCADE`
+- [ ] Seed / alias uniqueness: global unique alias = pehli skill jeeti, collisions seed me pakadna
+- [ ] N+1 vs batched queries jab bahut repos pe `resolve_alias` chale
+
+---
+
 ## Later optimizations (jab real problem aaye)
 
 Abhi skip — jab slow / rate-limit / scale dikhe tab karna:
@@ -128,7 +159,7 @@ Abhi skip — jab slow / rate-limit / scale dikhe tab karna:
 - [ ] LinkedIn import (scraper nahi — paste/PDF pehle; alag thin phase)
 - [ ] Consider salaries in job search query
 - [ ] Mentor: truncate history by token budget; delete conversation endpoint
-
+- [ ] Phase X items in `docs/revised_plan.md` (content_hash, onboarding resume, README LLM, rate-limit sync)
 
 ---
 
