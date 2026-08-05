@@ -4,6 +4,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.helpers.resume_skills import extract_career_skill_evidence
 from app.helpers.skill_resolve import resolve_alias
 from app.models import GithubConnection, GithubRepo, Resume, Skill
 from app.models.user_skill import RepoSkill, UserSkill
@@ -14,20 +15,27 @@ from app.schemas.proof_profile import (
 )
 
 
-def _verdict(*, claimed: bool, evidence_repos: int, max_weight: Decimal) -> str:
-    if claimed and evidence_repos > 0:
-        return "proven"
-    if (not claimed) and evidence_repos > 0:
+def _verdict(
+    *,
+    claimed: bool,
+    evidence_repos: int,
+    career_hits: int,
+    max_weight: Decimal,
+) -> str:
+    if evidence_repos > 0:
+        if claimed:
+            return "proven"
         return "hidden"
-    if claimed and evidence_repos == 0:
+    if career_hits > 0:
+        return "attested"
+    if claimed:
         return "unproven"
-    if evidence_repos > 0 and max_weight < Decimal("0.400"):
+    if max_weight and max_weight < Decimal("0.400"):
         return "weak"
     return "unproven"
 
 
 def rebuild_proof_profile(user_id: int, db: Session) -> dict:
-    # 1) resume claims
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
     claimed_ids: set[int] = set()
     if resume and resume.intelligence:
@@ -38,6 +46,10 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
             skill = resolve_alias(db, name)
             if skill:
                 claimed_ids.add(skill.id)
+
+    career_by_skill = extract_career_skill_evidence(
+        db, resume.intelligence if resume else None
+    )
 
     repos = db.scalars(select(GithubRepo).where(GithubRepo.user_id == user_id)).all()
     repo_by_id = {r.id: r for r in repos}
@@ -55,20 +67,27 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
                 continue
             evidence_by_skill.setdefault(row.skill_id, []).append(row)
 
-    skill_ids = claimed_ids | set(evidence_by_skill.keys())
+    skill_ids = (
+        claimed_ids | set(evidence_by_skill.keys()) | set(career_by_skill.keys())
+    )
     now = datetime.now(timezone.utc)
 
     for skill_id in skill_ids:
         rows = evidence_by_skill.get(skill_id, [])
+        career_rows = career_by_skill.get(skill_id, [])
         # for one repo mumtiple repo skills with same skill can be constructed like js from readme, package.json and menfist etc
         repo_count = len({r.repo_id for r in rows})
         code_bytes = sum(int((r.detail or {}).get("bytes") or 0) for r in rows)
-        max_weight = max((r.weight for r in rows), default=Decimal("0"))
+        max_weight = max(
+            [r.weight for r in rows] + [Decimal(str(c["weight"])) for c in career_rows],
+            default=Decimal("0"),
+        )
         claimed = skill_id in claimed_ids
 
         verdict = _verdict(
             claimed=claimed,
             evidence_repos=repo_count,
+            career_hits=len(career_rows),
             max_weight=max_weight,
         )
 
@@ -86,8 +105,9 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
         us.evidence_repo_count = repo_count
         us.evidence_code_bytes = code_bytes
         us.verdict = verdict
-        us.confidence = max_weight if rows else Decimal("0.100")
-        us.evidence = [
+        us.confidence = max_weight if (rows or career_rows) else Decimal("0.100")
+
+        github_evidence = [
             {
                 "repo_id": r.repo_id,
                 "full_name": (
@@ -102,6 +122,7 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
             }
             for r in rows
         ]
+        us.evidence = github_evidence + career_rows
         us.computed_at = now
 
     db.commit()
@@ -109,6 +130,7 @@ def rebuild_proof_profile(user_id: int, db: Session) -> dict:
         "skills": len(skill_ids),
         "claimed": len(claimed_ids),
         "with_evidence": len(evidence_by_skill),
+        "with_career_evidence": len(career_by_skill),
     }
 
 
@@ -125,6 +147,7 @@ def get_proof_profile(user_id: int, db: Session) -> ProofProfileResponse:
         "hidden": 0,
         "unproven": 0,
         "weak": 0,
+        "attested": 0,
     }
 
     for user_skill, skill in rows:
@@ -156,12 +179,22 @@ def get_proof_profile_summary(user_id: int, db: Session) -> ProofProfileSummary:
         )
         is not None
     )
+    has_resume_intel = (
+        db.scalar(
+            select(Resume.id).where(
+                Resume.user_id == user_id,
+                Resume.intelligence.is_not(None),
+            )
+        )
+        is not None
+    )
     c = profile.counts
     return ProofProfileSummary(
         proven=c.get("proven", 0),
         hidden=c.get("hidden", 0),
         unproven=c.get("unproven", 0),
         weak=c.get("weak", 0),
+        attested=c.get("attested", 0),
         total=len(profile.skills),
-        evidence_available=has_github,
+        evidence_available=has_github or has_resume_intel,
     )

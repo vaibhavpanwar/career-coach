@@ -28,5 +28,6 @@ class ProofProfileSummary(BaseModel):
     hidden: int
     unproven: int
     weak: int
+    attested: int = 0
     total: int
     evidence_available: bool
