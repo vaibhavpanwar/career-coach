@@ -3,7 +3,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Enum as SqlEnum, Numeric
+from sqlalchemy import Enum as SqlEnum, Index, Numeric
 from sqlalchemy import (
     Boolean,
     DateTime,
@@ -119,6 +119,17 @@ class UserJob(Base):
 
 class JobSearch(Base):
     __tablename__ = "job_searches"
+    __table_args__ = (
+        Index("ix_job_searches_user_created", "user_id", "created_at"),
+        Index(
+            "ix_job_searches_user_query_country_created",
+            "user_id",
+            "query",
+            "country",
+            "created_at",
+        ),
+    )
+
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),
@@ -129,6 +140,8 @@ class JobSearch(Base):
     params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     result_count: Mapped[int] = mapped_column(Integer, nullable=False)
     provider_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Cached RankedJobItem list for short TTL / stale fallback
+    results: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

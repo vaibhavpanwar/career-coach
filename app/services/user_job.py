@@ -1,13 +1,15 @@
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.errors import AppError
 from app.helpers.job_match import evaluate_job_match
-from app.helpers.job_rank import rank_jobs
+from app.helpers.job_rank import RankedJob, rank_jobs
 from app.helpers.jsearch_api import search_jobs
 from app.models import JobSearch
 from app.models.career_memory import CareerMemory
@@ -22,6 +24,9 @@ from app.schemas.user_job import (
     UserJobRequest,
     UserJobResponse,
 )
+
+SEARCH_CACHE_TTL = timedelta(minutes=10)
+PROVIDER_ERROR_CODES = frozenset({"JOB_PROVIDER_QUOTA", "JOB_PROVIDER_UNAVAILABLE"})
 
 
 def _build_search_query(
@@ -92,6 +97,69 @@ def _location_from_job(job: JSearchJob) -> str | None:
     return ", ".join(parts) if parts else None
 
 
+def _ranked_items(ranked: list[RankedJob]) -> list[RankedJobItem]:
+    return [
+        RankedJobItem(
+            job=r.job,
+            overlap_score=r.overlap_score,
+            strong_skills=r.strong_skills,
+            missing_skills=r.missing_skills,
+            insufficient_description=r.insufficient_description,
+        )
+        for r in ranked
+    ]
+
+
+def _items_payload(items: list[RankedJobItem]) -> list[dict[str, Any]]:
+    return [item.model_dump(mode="json") for item in items]
+
+
+def _response_from_search_row(
+    row: JobSearch,
+    *,
+    is_stale: bool,
+) -> RankedJobsResponse | None:
+    if row.results is None:
+        return None
+    try:
+        jobs = [RankedJobItem.model_validate(item) for item in row.results]
+    except Exception:
+        return None
+    return RankedJobsResponse(
+        query=row.query,
+        country=row.country,
+        role_source=str((row.params or {}).get("role_source") or "cache"),
+        result_count=row.result_count,
+        provider_ms=row.provider_ms,
+        is_stale=is_stale,
+        jobs=jobs,
+    )
+
+
+def _find_cached_search(
+    user_id: int,
+    query: str,
+    country: str,
+    db: Session,
+    *,
+    max_age: timedelta | None,
+) -> JobSearch | None:
+    stmt = (
+        select(JobSearch)
+        .where(
+            JobSearch.user_id == user_id,
+            JobSearch.query == query,
+            JobSearch.country == country,
+            JobSearch.results.is_not(None),
+        )
+        .order_by(JobSearch.created_at.desc())
+    )
+    if max_age is not None:
+        cutoff = datetime.now(timezone.utc) - max_age
+        stmt = stmt.where(JobSearch.created_at >= cutoff)
+    return db.scalar(stmt)
+
+
 def _upsert_jsearch_job(
     user_id: int,
     job: JSearchJob,
@@ -110,6 +178,7 @@ def _upsert_jsearch_job(
 
     location = _location_from_job(job)
     posted_at = _parse_posted_at(job.job_posted_at_datetime_utc)
+    expires_at = _parse_posted_at(job.job_offer_expiration_datetime_utc)
     raw = job.model_dump(mode="json")
 
     salary_min = int(job.job_min_salary) if job.job_min_salary is not None else None
@@ -130,8 +199,10 @@ def _upsert_jsearch_job(
             status=JobStatus.SAVED,
             source="jsearch",
             job_posted_at=posted_at,
+            job_expires_at=expires_at,
             salary_min=salary_min,
             salary_max=salary_max,
+            salary_currency=job.job_salary_currency,
             salary_period=job.job_salary_period,
             overlap_score=overlap_score,
             required_skill_ids=required_skill_ids,
@@ -140,7 +211,6 @@ def _upsert_jsearch_job(
         db.add(row)
         return row
 
-    # refresh listing snapshot only
     existing.title = job.job_title
     existing.employer_name = job.employer_name
     existing.employer_logo = job.employer_logo
@@ -150,8 +220,10 @@ def _upsert_jsearch_job(
     existing.employment_type = job.job_employment_type
     existing.is_remote = job.job_is_remote
     existing.job_posted_at = posted_at
+    existing.job_expires_at = expires_at
     existing.salary_min = salary_min
     existing.salary_max = salary_max
+    existing.salary_currency = job.job_salary_currency
     existing.salary_period = job.job_salary_period
     existing.overlap_score = overlap_score
     existing.required_skill_ids = required_skill_ids
@@ -226,6 +298,7 @@ def fetch_user_jobs(
     db: Session,
     *,
     q: str | None = None,
+    force: bool = False,
 ) -> RankedJobsResponse:
     profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
     career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
@@ -236,11 +309,7 @@ def fetch_user_jobs(
 
     has_profile_role = bool(
         profile
-        and (
-            profile.target_role
-            or profile.preferred_roles
-            or profile.current_role
-        )
+        and (profile.target_role or profile.preferred_roles or profile.current_role)
     )
     if not q and memory is None and not has_profile_role:
         raise HTTPException(
@@ -250,18 +319,41 @@ def fetch_user_jobs(
 
     query, role_source = _build_search_query(memory, profile, user_query=q)
     country = (profile.country if profile and profile.country else "in").lower()
-    params = {"num_pages": 2, "date_posted": "all"}
+    params = {"num_pages": 2, "date_posted": "all", "role_source": role_source}
 
-    t0 = time.perf_counter()
-    result = search_jobs(
-        query=query,
-        num_pages=params["num_pages"],
-        country=country,
-        date_posted=params["date_posted"],
-    )
-    provider_ms = int((time.perf_counter() - t0) * 1000)
+    if not force:
+        cached = _find_cached_search(
+            user_id, query, country, db, max_age=SEARCH_CACHE_TTL
+        )
+        cached_response = (
+            _response_from_search_row(cached, is_stale=False) if cached else None
+        )
+        if cached_response is not None:
+            return cached_response
+
+    try:
+        t0 = time.perf_counter()
+        result = search_jobs(
+            query=query,
+            num_pages=params["num_pages"],
+            country=country,
+            date_posted=params["date_posted"],
+        )
+        provider_ms = int((time.perf_counter() - t0) * 1000)
+    except AppError as exc:
+        if exc.code in PROVIDER_ERROR_CODES:
+            stale_row = _find_cached_search(user_id, query, country, db, max_age=None)
+            stale = (
+                _response_from_search_row(stale_row, is_stale=True)
+                if stale_row
+                else None
+            )
+            if stale is not None:
+                return stale
+        raise
 
     ranked = rank_jobs(result.data.jobs, user_id, db)
+    items = _ranked_items(ranked)
 
     for r in ranked:
         _upsert_jsearch_job(
@@ -277,9 +369,10 @@ def fetch_user_jobs(
             user_id=user_id,
             query=query,
             country=country,
-            params={**params, "role_source": role_source},
-            result_count=len(ranked),
+            params=params,
+            result_count=len(items),
             provider_ms=provider_ms,
+            results=_items_payload(items),
         )
     )
     db.commit()
@@ -288,18 +381,10 @@ def fetch_user_jobs(
         query=query,
         country=country,
         role_source=role_source,
-        result_count=len(ranked),
+        result_count=len(items),
         provider_ms=provider_ms,
-        jobs=[
-            RankedJobItem(
-                job=r.job,
-                overlap_score=r.overlap_score,
-                strong_skills=r.strong_skills,
-                missing_skills=r.missing_skills,
-                insufficient_description=r.insufficient_description,
-            )
-            for r in ranked
-        ],
+        is_stale=False,
+        jobs=items,
     )
 
 
@@ -324,7 +409,6 @@ def evaluate_job(
             UserJob.external_job_id == data.external_job_id,
         )
     )
-    # Cache hit — already evaluated
     if job and job.evaluated_at is not None and not force:
         return UserJobResponse.model_validate(job)
 
@@ -343,10 +427,8 @@ def evaluate_job(
         job = UserJob(user_id=user_id, status=JobStatus.SAVED, **payload)
         db.add(job)
     else:
-        # refresh snapshot fields from request
         for key, value in payload.items():
             setattr(job, key, value)
-    # storing evaluations by LLM
     job.match_score = match.match_score
     job.match_summary = match.match_summary
     job.missing_skills = match.missing_skills

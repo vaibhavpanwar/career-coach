@@ -27,7 +27,9 @@ class JSearchJob(BaseModel):
 
     job_min_salary: float | None = None
     job_max_salary: float | None = None
+    job_salary_currency: str | None = None
     job_salary_period: str | None = None
+    job_offer_expiration_datetime_utc: str | None = None
 
 
 class JSearchData(BaseModel):
@@ -73,6 +75,7 @@ class RankedJobsResponse(BaseModel):
     role_source: str
     result_count: int
     provider_ms: int | None = None
+    is_stale: bool = False
     jobs: list[RankedJobItem] = Field(default_factory=list)
 
 

@@ -30,10 +30,14 @@ def fetch_user_jobs(
         min_length=2,
         max_length=200,
     ),
+    force: bool = Query(
+        False,
+        description="Skip short cache and hit JSearch again.",
+    ),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RankedJobsResponse:
-    return fetch_user_jobs_service(user_id=user.id, db=db, q=q)
+    return fetch_user_jobs_service(user_id=user.id, db=db, q=q, force=force)
 
 
 @router.get("")
