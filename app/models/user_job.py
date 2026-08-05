@@ -1,8 +1,9 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Enum as SqlEnum
+from sqlalchemy import Enum as SqlEnum, Numeric
 from sqlalchemy import (
     Boolean,
     DateTime,
@@ -72,6 +73,36 @@ class UserJob(Base):
     evaluated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    source: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="jsearch",
+        server_default="jsearch",
+    )
+    job_posted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    job_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    salary_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    salary_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    salary_currency: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    salary_period: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # skill_ids from description match — filled in ranking step
+    required_skill_ids: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
+    # deterministic; NOT the LLM match_score
+    overlap_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
+    evaluation_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    evaluation_prompt_version: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+    raw_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
 
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
@@ -84,3 +115,22 @@ class UserJob(Base):
         onupdate=func.now(),
     )
     user: Mapped["User"] = relationship(back_populates="jobs")
+
+
+class JobSearch(Base):
+    __tablename__ = "job_searches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+    )
+    query: Mapped[str] = mapped_column(Text, nullable=False)
+    country: Mapped[str] = mapped_column(String(2), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    result_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )

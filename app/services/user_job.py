@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from time import time
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -6,12 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.helpers.job_match import evaluate_job_match
 from app.helpers.jsearch_api import search_jobs
+from app.models import JobSearch
 from app.models.career_memory import CareerMemory
 from app.models.profile import Profile
 from app.models.user_job import JobStatus, UserJob
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import (
     EvaluateJobRequest,
+    JSearchJob,
     JSearchJobResponse,
     UserJobRequest,
     UserJobResponse,
@@ -24,34 +27,114 @@ def _overlap_score(memory: CareerMemoryResponse, job) -> int:
     return sum(1 for s in skills if s and s in text)
 
 
-def _build_search_query(memory: CareerMemoryResponse, profile: Profile | None) -> str:
-    """Rule-based query from career memory"""
-    role = None
-    if memory.recommended_roles:
+def _build_search_query(
+    memory: CareerMemoryResponse | None,
+    profile: Profile | None,
+) -> tuple[str, str]:
+    """
+    Returns (query, role_source).
+    role_source: "target_role" | "recommended_role" | "current_role" | "skills_fallback"
+    """
+    role: str | None = None
+    role_source = "target_role"
+
+    if profile and profile.target_role:
+        role = profile.target_role
+        role_source = "target_role"
+    elif memory and memory.recommended_roles:
         role = memory.recommended_roles[0]
+        role_source = "recommended_role"
     elif profile and profile.current_role:
         role = profile.current_role
-    elif memory.skills:
+        role_source = "current_role"
+    elif memory and memory.skills:
         role = " ".join(memory.skills[:3]) + " developer"
-
+        role_source = "skills_fallback"
     if not role:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Not enough career memory to build a job search query",
+            detail="Set target_role on your profile (or build career memory) before searching jobs",
         )
-
     parts = [role]
-
     if profile and profile.preferred_locations:
         parts.append(f"in {profile.preferred_locations[0]}")
-
     if profile and profile.experience_years is not None:
         years = profile.experience_years
-        low = max(0, years - 2)
-        high = years + 2
-        parts.append(f"{low}-{high} years of experience")
+        parts.append(f"{max(0, years - 2)}-{years + 2} years of experience")
+    return " ".join(parts), role_source
 
-    return " ".join(parts)
+
+def _parse_posted_at(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _location_from_job(job: JSearchJob) -> str | None:
+    if job.job_location:
+        return job.job_location
+    parts = [p for p in (job.job_city, job.job_state, job.job_country) if p]
+    return ", ".join(parts) if parts else None
+
+
+def _upsert_jsearch_job(user_id: int, job: JSearchJob, db: Session) -> UserJob:
+    """Insert or refresh snapshot fields. Never overwrite status / LLM eval."""
+    existing = db.scalar(
+        select(UserJob).where(
+            UserJob.user_id == user_id,
+            UserJob.external_job_id == job.job_id,
+        )
+    )
+
+    location = _location_from_job(job)
+    posted_at = _parse_posted_at(job.job_posted_at_datetime_utc)
+    raw = job.model_dump(mode="json")
+
+    salary_min = int(job.job_min_salary) if job.job_min_salary is not None else None
+    salary_max = int(job.job_max_salary) if job.job_max_salary is not None else None
+
+    if existing is None:
+        row = UserJob(
+            user_id=user_id,
+            external_job_id=job.job_id,
+            title=job.job_title,
+            employer_name=job.employer_name,
+            employer_logo=job.employer_logo,
+            location=location,
+            description=job.job_description,
+            apply_link=job.job_apply_link,
+            employment_type=job.job_employment_type,
+            is_remote=job.job_is_remote,
+            status=JobStatus.SAVED,
+            source="jsearch",
+            job_posted_at=posted_at,
+            salary_min=salary_min,
+            salary_max=salary_max,
+            salary_period=job.job_salary_period,
+            raw_payload=raw,
+        )
+        db.add(row)
+        return row
+
+    # refresh listing snapshot only
+    existing.title = job.job_title
+    existing.employer_name = job.employer_name
+    existing.employer_logo = job.employer_logo
+    existing.location = location
+    existing.description = job.job_description
+    existing.apply_link = job.job_apply_link
+    existing.employment_type = job.job_employment_type
+    existing.is_remote = job.job_is_remote
+    existing.job_posted_at = posted_at
+    existing.salary_min = salary_min
+    existing.salary_max = salary_max
+    existing.salary_period = job.job_salary_period
+    existing.raw_payload = raw
+    existing.source = "jsearch"
+    return existing
 
 
 def list_user_jobs(user_id: int, db: Session) -> list[UserJobResponse]:
@@ -116,22 +199,54 @@ def update_job_status(
 
 
 def fetch_user_jobs(user_id: int, db: Session) -> JSearchJobResponse:
+    profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
     career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
-    if not career_mem or not career_mem.memory:
+
+    memory: CareerMemoryResponse | None = None
+    if career_mem and career_mem.memory:
+        memory = CareerMemoryResponse.model_validate(career_mem.memory)
+
+    if memory is None and not (profile and profile.target_role):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Career memory not ready yet — build it first",
+            detail="Set target_role or build career memory first",
         )
 
-    memory = CareerMemoryResponse.model_validate(career_mem.memory)
-    profile = db.scalar(select(Profile).where(Profile.user_id == user_id))
+    query, role_source = _build_search_query(memory, profile)
+    country = (profile.country if profile and profile.country else "in").lower()
+    params = {"num_pages": 2, "date_posted": "all"}
 
-    query = _build_search_query(memory, profile)
-    result = search_jobs(query=query, num_pages=2, country="in")
+    t0 = time.perf_counter()
+    result = search_jobs(
+        query=query,
+        num_pages=params["num_pages"],
+        country=country,
+        date_posted=params["date_posted"],
+    )
+    provider_ms = int((time.perf_counter() - t0) * 1000)
 
     jobs = result.data.jobs[:20]
-    jobs.sort(key=lambda j: _overlap_score(memory, j), reverse=True)
+
+    # temp ranking — next task: user_skills weighted overlap
+    if memory:
+        jobs.sort(key=lambda j: _overlap_score(memory, j), reverse=True)
     result.data.jobs = jobs
+
+    for job in jobs:
+        _upsert_jsearch_job(user_id, job, db)
+
+    db.add(
+        JobSearch(
+            user_id=user_id,
+            query=query,
+            country=country,
+            params={**params, "role_source": role_source},
+            result_count=len(jobs),
+            provider_ms=provider_ms,
+        )
+    )
+    db.commit()
+
     return result
 
 
