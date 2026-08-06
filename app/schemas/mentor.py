@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,6 +30,15 @@ class MentorChatResponse(BaseModel):
     reply: str
     tools_used: list[str] = Field(default_factory=list)
     attachments: list[dict] | None = None
+    # observability (turn totals)
+
+    model: str | None = None
+    prompt_version: str | None = None
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    cost_usd: Decimal | None = None
+    latency_ms: int | None = None
+    finish_reason: str | None = None  # stop | tool_limit | error
 
 
 class ConversationCreate(BaseModel):
@@ -53,6 +63,15 @@ class MessageResponse(BaseModel):
     tools_used: list[str] | None = None
     created_at: datetime
     attachments: list[dict] | None = None
+
+    # Observability
+    model: str | None = None
+    prompt_version: str | None = None
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    cost_usd: Decimal | None = None
+    latency_ms: int | None = None
+    finish_reason: str | None = None  # stop | tool_limit | error
 
 
 class ConversationDetailResponse(ConversationResponse):

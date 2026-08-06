@@ -1,3 +1,4 @@
+from decimal import Decimal
 import json
 import time
 
@@ -9,6 +10,7 @@ from datetime import datetime, timezone
 
 from app.core.constants import AiFeatures
 from app.helpers.mentor_context import resolve_context_refs
+from app.helpers.pricing import estimate_cost
 from app.models.mentor import MentorMessage, MessageRole
 from app.prompts.prompts import MENTOR_CHAT
 from app.schemas.mentor import ContextRef, MessageResponse
@@ -67,6 +69,11 @@ def chat(
     messages.append({"role": "user", "content": message})
 
     tools_used: list[str] = []
+    total_prompt = 0
+    total_completion = 0
+    total_latency = 0
+    total_cost = Decimal("0")
+    saw_usage = False
 
     for _ in range(max_rounds):
         model = settings.openai_model
@@ -86,6 +93,19 @@ def chat(
             raise
         finally:
             usage = getattr(resp, "usage", None) if resp else None
+            pt = getattr(usage, "prompt_tokens", None)
+            ct = getattr(usage, "completion_tokens", None)
+            lat = int((time.perf_counter() - started) * 1000)
+            total_latency += lat
+            if pt is not None and ct is not None:
+                # accumulate user's per message metric
+                saw_usage = True
+                total_prompt += pt
+                total_completion += ct
+                piece = estimate_cost(model, pt, ct)
+                if piece is not None:
+                    total_cost += piece
+
             record_llm_call(
                 feature=AiFeatures.MENTOR_CHAT,
                 model=model,
@@ -108,6 +128,13 @@ def chat(
             return MentorChatResponse(
                 reply=_final_reply(msg),
                 tools_used=tools_used,
+                model=settings.openai_model,
+                prompt_version=MENTOR_CHAT.version,
+                tokens_in=total_prompt if saw_usage else None,
+                tokens_out=total_completion if saw_usage else None,
+                cost_usd=total_cost if saw_usage else None,
+                latency_ms=total_latency,
+                finish_reason="stop",
             )
 
         for call in msg.tool_calls:
@@ -126,6 +153,12 @@ def chat(
     return MentorChatResponse(
         reply="Tool-call limit reached. Try a more specific question.",
         tools_used=tools_used,
+        prompt_version=MENTOR_CHAT.version,
+        tokens_in=total_prompt if saw_usage else None,
+        tokens_out=total_completion if saw_usage else None,
+        cost_usd=total_cost if saw_usage else None,
+        latency_ms=total_latency,
+        finish_reason="stop",
     )
 
 
@@ -176,9 +209,19 @@ def send_message(
         role=MessageRole.ASSISTANT,
         content=result.reply,
         tools_used=result.tools_used or None,
+        model=result.model,
+        prompt_version=result.prompt_version,
+        tokens_in=result.tokens_in,
+        tokens_out=result.tokens_out,
+        cost_usd=result.cost_usd,
+        latency_ms=result.latency_ms,
+        finish_reason=result.finish_reason,
     )
     db.add(assistant_msg)
     conv.updated_at = datetime.now(timezone.utc)
+
+    if result.cost_usd is not None:
+        conv.total_cost_usd = (conv.total_cost_usd or Decimal("0")) + result.cost_usd
 
     # optional: fset chat name on first message
     if conv.title in (None, "New chat") and message.strip():
