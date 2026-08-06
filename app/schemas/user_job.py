@@ -120,6 +120,17 @@ class UserJobResponse(BaseModel):
     updated_at: datetime
 
 
+class ClosestWorkItem(BaseModel):
+    missing_skill: str
+    repo_id: int | None = None
+    full_name: str | None = None
+    html_url: str | None = None
+    adjacency: str  # exact | same_category | none
+    score: float = 0.0
+    effort: str  # weekend | 1-2 weeks | longer | unknown
+    bridge_skills: list[str] = Field(default_factory=list)
+
+
 class JobEvaluationResponse(BaseModel):
     user_job_id: int
     match_score: int
@@ -129,3 +140,4 @@ class JobEvaluationResponse(BaseModel):
     cached: bool = False
     input_fingerprint: str
     prompt_version: str
+    closest_work: list[ClosestWorkItem] = Field(default_factory=list)

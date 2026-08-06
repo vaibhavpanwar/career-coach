@@ -331,10 +331,10 @@ numbers are reproducible from the database without calling an LLM for rebuild.
 
 ---
 
-# Phase X — Proof Profile polish (later)
+# Phase X — Deferred polish (later)
 
-Not on the Week 1 critical path. Do when cost, onboarding friction, or coverage
-gaps show up in real use. Order inside this phase is flexible.
+Not on the critical path. Do when cost, onboarding friction, pipeline UX, or
+coverage gaps show up in real use. Order inside this phase is flexible.
 
 ## Resume provenance and analyze dedupe
 
@@ -382,11 +382,37 @@ One multipart call for new users; keep individual `/resume`, `/resume/analyze`,
 
 - Alias not in seed → park in an `unresolved` bucket for admin / seed growth
 
+## Seen vs saved jobs (pipeline)
+
+Today search upserts every JSearch hit into `user_jobs` with `status=SAVED`,
+so the list endpoint mixes **feed discoveries** with the user's real pipeline.
+That was fine to ship ranking + Gap Report; it is wrong for product UX.
+
+Split the concepts:
+
+| Concept | Meaning |
+|---|---|
+| **Seen** | Returned by search, persisted for ranking / Gap Report / dedupe |
+| **Saved** | User explicitly put the job in their pipeline |
+| Later statuses | applied / interview / offer / … on saved jobs only |
+
+Implementation options (pick one when doing this):
+
+1. Search insert uses `NO_RESPONSE` or a new `SEEN` status; user promotes via
+   `PUT /user-jobs/{id}?status=saved`
+2. Keep status for pipeline only; add `is_saved` (or equivalent) boolean
+3. Default `GET /user-jobs` to `?status=saved` (or `is_saved=true`) so the
+   pipeline UI is not a dump of every search hit
+
+Gap Report / evaluate may still run on a **seen** job (needs a `user_jobs.id`);
+the pipeline screen should list **saved** jobs only.
+
 ## Done when
 
 Re-analyze is cheap when the PDF is unchanged, onboarding is one call, README
-gaps can be filled without polluting high-confidence proof, and sync survives
-rate limits cleanly.
+gaps can be filled without polluting high-confidence proof, sync survives
+rate limits cleanly, and the job list is a real pipeline — not every job the
+feed has ever returned.
 
 ---
 
@@ -456,6 +482,9 @@ index (user_id, created_at DESC)
 
 The feed returns ranked jobs with strong/missing skills inline, with no LLM
 call in the request path, and every field JSearch provides is persisted.
+
+Search currently persists hits as `SAVED` for simplicity. Splitting **seen**
+vs **saved** pipeline semantics is **Phase X**.
 
 ---
 
@@ -729,16 +758,17 @@ flowchart TD
     P4 --> P6["Phase 6: Background jobs"]
     P5 --> P6
     P6 --> P7["Phase 7: Evals + CI + README"]
-    P2 -.-> PX["Phase X: Proof Profile polish"]
+    P2 -.-> PX["Phase X: Deferred polish"]
+    P3 -.-> PX
 ```
 
 Phase 2 is the gate. Jobs ranking, the Gap Report, and the mentor's context
 all read from `user_skills`. If the Proof Profile is wrong, everything
 downstream is confidently wrong.
 
-Phase X is optional polish on Proof Profile (resume hash/onboarding, README
-LLM, rate-limit sync, unresolved aliases). It can run anytime after Phase 2
-without blocking Phase 3+.
+Phase X is optional polish (Proof Profile: resume hash/onboarding, README LLM,
+rate-limit sync, unresolved aliases; Jobs: seen vs saved pipeline). It can run
+anytime after Phase 2/3 without blocking the critical path.
 
 ## Weekly checkpoints
 

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.helpers.closest_work import find_closest_work
 from app.helpers.job_artifacts import (
     artifact_fingerprint,
     assert_job_description_sufficient,
@@ -64,6 +65,8 @@ def evaluate_saved_job(
         cached = _get_cached_artifact(job.id, KIND_EVALUATION, fingerprint, db)
         if cached is not None:
             content = JobMatchResult.model_validate(cached.content)
+            closest = find_closest_work(user_id, content.missing_skills, db)
+
             return JobEvaluationResponse(
                 user_job_id=job.id,
                 match_score=content.match_score,
@@ -73,6 +76,7 @@ def evaluate_saved_job(
                 cached=True,
                 input_fingerprint=fingerprint,
                 prompt_version=JOB_MATCH.version,
+                closest_work=closest,
             )
 
     memory = CareerMemoryResponse.model_validate(career_mem.memory)
@@ -104,6 +108,8 @@ def evaluate_saved_job(
             input_fingerprint=fingerprint,
         )
     )
+    closest = find_closest_work(user_id, match.missing_skills, db)
+
     db.commit()
 
     return JobEvaluationResponse(
@@ -115,4 +121,5 @@ def evaluate_saved_job(
         cached=False,
         input_fingerprint=fingerprint,
         prompt_version=JOB_MATCH.version,
+        closest_work=closest,
     )
