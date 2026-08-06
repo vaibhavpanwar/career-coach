@@ -9,11 +9,9 @@ from app.schemas.mentor import (
     ConversationDetailResponse,
     ConversationResponse,
     MentorChatRequest,
-    MentorChatResponse,
     MessageResponse,
 )
 from app.services.mentor import (
-    chat as mentor_chat_service,
     create_conversation as create_conversation_service,
     list_conversations as list_conversations_service,
     get_conversation as get_conversation_service,
@@ -62,5 +60,6 @@ def send_message(
         conversation_id=conversation_id,
         user_id=user.id,
         message=data.message,
+        context_refs=data.context_refs,
         db=db,
     )

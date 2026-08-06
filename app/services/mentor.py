@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 
 from app.core.constants import AiFeatures
+from app.helpers.mentor_context import resolve_context_refs
 from app.models.mentor import MentorMessage, MessageRole
 from app.prompts.prompts import MENTOR_CHAT
-from app.schemas.mentor import MessageResponse
+from app.schemas.mentor import ContextRef, MessageResponse
 
 from app.core.config import settings
 from app.helpers.mentor_tools import TOOL_DEFINITIONS, run_tool
@@ -31,6 +32,7 @@ def chat(
     *,
     history: list[dict] | None = None,
     max_rounds: int = 5,
+    context_blocks: list[str] | None = None,
 ) -> MentorChatResponse:
     client = OpenAI(
         base_url=settings.openai_base_url,
@@ -41,6 +43,14 @@ def chat(
     ]
     if history:
         messages.extend(history)
+    if context_blocks:
+        messages.append(
+            {
+                "role": "user",
+                "content": "Attached context (authoritative):\n\n"
+                + "\n\n".join(context_blocks),
+            }
+        )
     messages.append({"role": "user", "content": message})
 
     tools_used: list[str] = []
@@ -111,7 +121,9 @@ def send_message(
     user_id: int,
     message: str,
     db: Session,
+    context_refs: list[ContextRef],
 ) -> MessageResponse:
+
     conv = db.scalar(
         select(MentorConversation).where(
             MentorConversation.id == conversation_id,
@@ -120,6 +132,8 @@ def send_message(
     )
     if not conv:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+    resolved = resolve_context_refs(context_refs or [], user_id=user_id, db=db)
 
     # history for LLM
     history = [
@@ -131,11 +145,18 @@ def send_message(
         conversation_id=conv.id,
         role=MessageRole.USER,
         content=message,
+        attachments=resolved.refs_used or None,
     )
     db.add(user_msg)
     db.flush()
 
-    result = chat(user_id=user_id, message=message, db=db, history=history)
+    result = chat(
+        user_id=user_id,
+        message=message,
+        db=db,
+        history=history,
+        context_blocks=resolved.blocks,
+    )
 
     assistant_msg = MentorMessage(
         conversation_id=conv.id,
