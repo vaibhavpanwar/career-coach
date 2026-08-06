@@ -6,6 +6,7 @@ from app.database.session import get_db
 from app.models.user_job import JobStatus
 from app.schemas.user_job import (
     GapPlanResponse,
+    GapReportResponse,
     RankedJobsResponse,
     ResumeBulletsResponse,
     UserJobResponse,
@@ -21,6 +22,7 @@ from app.services.gap_report import (
     evaluate_saved_job as evaluate_saved_job_service,
     generate_bullets_for_job,
     generate_gap_plan_for_job,
+    get_gap_report,
 )
 
 
@@ -82,6 +84,16 @@ def generate_gap_plan(
     db: Session = Depends(get_db),
 ) -> GapPlanResponse:
     return generate_gap_plan_for_job(job_id, user.id, db, force=force)
+
+
+@router.get("/{job_id}/report")
+def gap_report(
+    job_id: int,
+    force: bool = Query(False),
+    user=Depends(check_llm_budget),
+    db: Session = Depends(get_db),
+) -> GapReportResponse:
+    return get_gap_report(job_id, user.id, db, force=force)
 
 
 @router.get("/{job_id}")

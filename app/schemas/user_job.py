@@ -182,3 +182,13 @@ class GapPlanResponse(BaseModel):
     cached: bool = False
     input_fingerprint: str
     prompt_version: str
+
+
+class GapReportResponse(BaseModel):
+    """Full Gap Report: evaluation + bullets + plan in one payload."""
+
+    user_job_id: int
+    evaluation: JobEvaluationResponse
+    bullets: ResumeBulletsResponse
+    gap_plan: GapPlanResponse
+    cached: bool = False

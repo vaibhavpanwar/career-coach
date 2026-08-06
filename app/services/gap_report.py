@@ -25,6 +25,7 @@ from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import (
     GapPlanResponse,
     GapPlanResult,
+    GapReportResponse,
     JobEvaluationResponse,
     JobMatchResult,
     ResumeBulletsResponse,
@@ -290,4 +291,21 @@ def generate_gap_plan_for_job(
         cached=False,
         input_fingerprint=fingerprint,
         prompt_version=GAP_PLAN.version,
+    )
+
+
+def get_gap_report(
+    job_id: int, user_id: int, db: Session, *, force: bool = False
+) -> GapReportResponse:
+    """Assemble evaluate + bullets + gap-plan. Second open is mostly cache hits."""
+    evaluation = evaluate_saved_job(job_id, user_id, db, force=force)
+    bullets = generate_bullets_for_job(job_id, user_id, db, force=force)
+    gap_plan = generate_gap_plan_for_job(job_id, user_id, db, force=force)
+
+    return GapReportResponse(
+        user_job_id=job_id,
+        evaluation=evaluation,
+        bullets=bullets,
+        gap_plan=gap_plan,
+        cached=evaluation.cached and bullets.cached and gap_plan.cached,
     )
