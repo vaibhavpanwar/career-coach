@@ -17,7 +17,6 @@ from app.models.profile import Profile
 from app.models.user_job import JobStatus, UserJob
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import (
-    EvaluateJobRequest,
     JSearchJob,
     RankedJobItem,
     RankedJobsResponse,
@@ -253,26 +252,6 @@ def get_user_job(job_id: int, user_id: int, db: Session) -> UserJobResponse:
     return UserJobResponse.model_validate(job)
 
 
-def save_job(data: UserJobRequest, user_id: int, db: Session) -> UserJobResponse:
-    job_exists = db.scalar(
-        select(UserJob).where(
-            UserJob.user_id == user_id, UserJob.external_job_id == data.external_job_id
-        )
-    )
-    if job_exists:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="You have already saved this job, please try updating status for same",
-        )
-    payload = data.model_dump(mode="json")
-
-    job = UserJob(user_id=user_id, status=JobStatus.SAVED, **payload)
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    return UserJobResponse.model_validate(job)
-
-
 def update_job_status(
     job_status: JobStatus, job_id: int, user_id: int, db: Session
 ) -> UserJobResponse:
@@ -386,54 +365,3 @@ def fetch_user_jobs(
         is_stale=False,
         jobs=items,
     )
-
-
-def evaluate_job(
-    data: EvaluateJobRequest,
-    user_id: int,
-    db: Session,
-    *,
-    force: bool = False,
-) -> UserJobResponse:
-    career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
-    if not career_mem or not career_mem.memory:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Career memory not ready yet — build it first",
-        )
-
-    memory = CareerMemoryResponse.model_validate(career_mem.memory)
-    job = db.scalar(
-        select(UserJob).where(
-            UserJob.user_id == user_id,
-            UserJob.external_job_id == data.external_job_id,
-        )
-    )
-    if job and job.evaluated_at is not None and not force:
-        return UserJobResponse.model_validate(job)
-
-    match = evaluate_job_match(
-        memory,
-        title=data.title,
-        description=data.description or (job.description if job else None),
-        employer_name=data.employer_name,
-        location=data.location,
-        user_id=user_id,
-    )
-
-    payload = data.model_dump(mode="json")
-
-    if job is None:
-        job = UserJob(user_id=user_id, status=JobStatus.SAVED, **payload)
-        db.add(job)
-    else:
-        for key, value in payload.items():
-            setattr(job, key, value)
-    job.match_score = match.match_score
-    job.match_summary = match.match_summary
-    job.missing_skills = match.missing_skills
-    job.recommendations = match.recommendations
-    job.evaluated_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(job)
-    return UserJobResponse.model_validate(job)

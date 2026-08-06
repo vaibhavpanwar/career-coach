@@ -120,15 +120,12 @@ class UserJobResponse(BaseModel):
     updated_at: datetime
 
 
-class EvaluateJobRequest(BaseModel):
-    """Evaluate button — job snapshot from search."""
-
-    external_job_id: str
-    title: str
-    employer_name: str | None = None
-    employer_logo: str | None = None
-    location: str | None = None
-    description: str | None = None
-    apply_link: HttpUrl | None = None
-    employment_type: str | None = None
-    is_remote: bool = False
+class JobEvaluationResponse(BaseModel):
+    user_job_id: int
+    match_score: int
+    match_summary: str
+    missing_skills: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+    cached: bool = False
+    input_fingerprint: str
+    prompt_version: str

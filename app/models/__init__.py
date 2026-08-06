@@ -1,3 +1,4 @@
+from app.models.job_artifacts import JobArtifact
 from app.models.llm_call import LLMCall, LLMCallPayload
 from app.models.profile import Profile
 from app.models.skill import Skill, SkillAlias
@@ -29,4 +30,5 @@ __all__ = [
     "SkillAlias",
     "RepoSkill",
     "UserSkill",
+    "JobArtifact",
 ]
