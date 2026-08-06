@@ -159,3 +159,26 @@ class ResumeBulletsResponse(BaseModel):
     input_fingerprint: str
     prompt_version: str
     stripped_unproven_tags: list[str] = Field(default_factory=list)
+
+
+class GapPlanStep(BaseModel):
+    missing_skill: str
+    action: str
+    timebox: str
+    repo_full_name: str | None = None
+    why: str
+
+
+class GapPlanResult(BaseModel):
+    summary: str
+    steps: list[GapPlanStep] = Field(min_length=1, max_length=6)
+
+
+class GapPlanResponse(BaseModel):
+    user_job_id: int
+    summary: str
+    steps: list[GapPlanStep]
+    closest_work: list[ClosestWorkItem] = Field(default_factory=list)
+    cached: bool = False
+    input_fingerprint: str
+    prompt_version: str

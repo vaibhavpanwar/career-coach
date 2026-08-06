@@ -5,6 +5,7 @@ from app.auth.deps import get_current_user
 from app.database.session import get_db
 from app.models.user_job import JobStatus
 from app.schemas.user_job import (
+    GapPlanResponse,
     RankedJobsResponse,
     ResumeBulletsResponse,
     UserJobResponse,
@@ -19,6 +20,7 @@ from app.services.user_job import (
 from app.services.gap_report import (
     evaluate_saved_job as evaluate_saved_job_service,
     generate_bullets_for_job,
+    generate_gap_plan_for_job,
 )
 
 
@@ -70,6 +72,16 @@ def generate_bullets(
     db: Session = Depends(get_db),
 ) -> ResumeBulletsResponse:
     return generate_bullets_for_job(job_id, user.id, db, force=force)
+
+
+@router.post("/{job_id}/gap-plan")
+def generate_gap_plan(
+    job_id: int,
+    force: bool = Query(False),
+    user=Depends(check_llm_budget),
+    db: Session = Depends(get_db),
+) -> GapPlanResponse:
+    return generate_gap_plan_for_job(job_id, user.id, db, force=force)
 
 
 @router.get("/{job_id}")

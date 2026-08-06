@@ -7,3 +7,4 @@ class AiFeatures(StrEnum):
     RESUME_EXTRACT = "resume_extract"
     MENTOR_CHAT = "mentor_chat"
     RESUME_BULLETS = "resume_bullets"
+    GAP_PLAN = "gap_plan"

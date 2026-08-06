@@ -169,3 +169,52 @@ def resume_bullets_user(memory, job_payload, allowed_skills: list[str]) -> str:
         career_memory=json.dumps(memory.model_dump(), ensure_ascii=False, indent=2),
         allowed_skills=json.dumps(allowed_skills, ensure_ascii=False),
     )
+
+
+GAP_PLAN = Prompt(
+    version="gap_plan@1",
+    system=dedent("""
+You write a time-boxed learning plan to close gaps for ONE job.
+Rules:
+- Use ONLY missing_skills, closest_work, and career_memory provided.
+- Do NOT invent repos, employers, or skills the candidate does not have.
+- Prefer bridging from closest_work repos over greenfield learning.
+- Each step: concrete action, timebox, linked to a missing skill.
+- If closest_work has adjacency none, say so and suggest a realistic greenfield path.
+- 3 to 6 steps. No markdown outside the schema.
+""").strip(),
+)
+
+_GAP_PLAN_USER = dedent("""
+Job:
+{job_posting}
+
+Missing skills:
+{missing_skills}
+
+Closest work (deterministic mapping from the candidate's repos):
+{closest_work}
+
+Career memory:
+{career_memory}
+
+Write a time-boxed gap-closing plan for this job.
+""").strip()
+
+
+def gap_plan_user(
+    memory,
+    job_payload,
+    missing_skills: list[str],
+    closest_work: list,
+) -> str:
+    closest_payload = [
+        item.model_dump() if hasattr(item, "model_dump") else item
+        for item in closest_work
+    ]
+    return _GAP_PLAN_USER.format(
+        job_posting=json.dumps(job_payload, ensure_ascii=False, indent=2),
+        missing_skills=json.dumps(missing_skills, ensure_ascii=False, indent=2),
+        closest_work=json.dumps(closest_payload, ensure_ascii=False, indent=2),
+        career_memory=json.dumps(memory.model_dump(), ensure_ascii=False, indent=2),
+    )

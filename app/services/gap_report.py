@@ -11,6 +11,7 @@ from app.helpers.job_artifacts import (
     assert_proof_profile_ready,
     get_owned_job,
 )
+from app.helpers.gap_plan import generate_gap_plan
 from app.helpers.job_match import evaluate_job_match
 from app.helpers.resume_bullets import (
     generate_resume_bullets,
@@ -19,9 +20,11 @@ from app.helpers.resume_bullets import (
 )
 from app.models.career_memory import CareerMemory
 from app.models.job_artifacts import JobArtifact
-from app.prompts.prompts import JOB_MATCH, RESUME_BULLETS
+from app.prompts.prompts import GAP_PLAN, JOB_MATCH, RESUME_BULLETS
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import (
+    GapPlanResponse,
+    GapPlanResult,
     JobEvaluationResponse,
     JobMatchResult,
     ResumeBulletsResponse,
@@ -30,6 +33,7 @@ from app.schemas.user_job import (
 
 KIND_EVALUATION = "evaluation"
 KIND_BULLETS = "resume_bullets"
+KIND_GAP_PLAN = "gap_plan"
 
 
 def _get_cached_artifact(
@@ -205,4 +209,85 @@ def generate_bullets_for_job(
         input_fingerprint=fingerprint,
         prompt_version=RESUME_BULLETS.version,
         stripped_unproven_tags=stripped,
+    )
+
+
+def generate_gap_plan_for_job(
+    job_id: int, user_id: int, db: Session, *, force: bool = False
+) -> GapPlanResponse:
+    assert_proof_profile_ready(user_id, db)
+    job = get_owned_job(job_id, user_id, db)
+    assert_job_description_sufficient(job)
+
+    career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
+    if not career_mem or not career_mem.memory:
+        raise AppError(
+            "Career memory not ready",
+            code="CAREER_MEMORY_NOT_READY",
+            status_code=404,
+        )
+
+    missing = list(job.missing_skills or [])
+    if not missing:
+        raise AppError(
+            "Evaluate this job first so missing skills are known.",
+            code="EVALUATION_REQUIRED",
+            status_code=409,
+            details={"hint": f"POST /user-jobs/{job_id}/evaluate"},
+        )
+
+    fingerprint = artifact_fingerprint(
+        career_memory_updated_at=career_mem.updated_at,
+        job_description=job.description,
+        prompt_version=GAP_PLAN.version,
+    )
+
+    closest = find_closest_work(user_id, missing, db)
+
+    if not force:
+        cached = _get_cached_artifact(job.id, KIND_GAP_PLAN, fingerprint, db)
+        if cached is not None:
+            result = GapPlanResult.model_validate(cached.content)
+            return GapPlanResponse(
+                user_job_id=job.id,
+                summary=result.summary,
+                steps=result.steps,
+                closest_work=closest,
+                cached=True,
+                input_fingerprint=fingerprint,
+                prompt_version=GAP_PLAN.version,
+            )
+
+    memory = CareerMemoryResponse.model_validate(career_mem.memory)
+    result = generate_gap_plan(
+        memory=memory,
+        user_id=user_id,
+        title=job.title,
+        description=job.description,
+        employer_name=job.employer_name,
+        location=job.location,
+        missing_skills=missing,
+        closest_work=closest,
+    )
+
+    db.add(
+        JobArtifact(
+            user_job_id=job.id,
+            kind=KIND_GAP_PLAN,
+            content=result.model_dump(mode="json"),
+            model=settings.openai_model,
+            prompt_version=GAP_PLAN.version,
+            input_fingerprint=fingerprint,
+        )
+    )
+    db.commit()
+
+    return GapPlanResponse(
+        user_job_id=job.id,
+        summary=result.summary,
+        steps=result.steps,
+        closest_work=closest,
+        cached=False,
+        input_fingerprint=fingerprint,
+        prompt_version=GAP_PLAN.version,
     )
