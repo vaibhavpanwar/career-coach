@@ -1,4 +1,7 @@
+import json
+
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import check_llm_budget
@@ -19,9 +22,14 @@ from app.services.mentor import (
     list_conversations as list_conversations_service,
     get_conversation as get_conversation_service,
     send_message as send_message_service,
+    send_message_stream as send_message_stream_service,
 )
 
 router = APIRouter(prefix="/mentor", tags=["mentor"])
+
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
 @router.get("/context-options")
@@ -100,4 +108,42 @@ def send_message(
         message=data.message,
         context_refs=data.context_refs,
         db=db,
+    )
+
+
+@router.post("/conversations/{conversation_id}/messages/stream")
+def send_message_stream(
+    conversation_id: int,
+    data: MentorChatRequest,
+    user=Depends(check_llm_budget),
+    db: Session = Depends(get_db),
+):
+    """
+    SSE stream for mentor chat.
+
+    Events: meta → (tool_start | tool_end | token)* → done | error
+    """
+    # Fail fast (not as SSE) if conversation missing / not owned
+    get_conversation_service(
+        user_id=user.id, conversation_id=conversation_id, db=db
+    )
+
+    def gen():
+        for event, payload in send_message_stream_service(
+            conversation_id=conversation_id,
+            user_id=user.id,
+            message=data.message,
+            context_refs=data.context_refs,
+            db=db,
+        ):
+            yield _sse(event, payload)
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
