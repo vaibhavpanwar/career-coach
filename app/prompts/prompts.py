@@ -133,3 +133,39 @@ def career_memory_user(
     return _CAREER_MEMORY_USER.format(
         sources=json.dumps(sources, ensure_ascii=False, indent=2, default=str)
     )
+
+
+RESUME_BULLETS = Prompt(
+    version="resume_bullets@1",
+    system=dedent("""
+You write tailored resume bullets for ONE job posting.
+Rules:
+- Use ONLY skills in allowed_skills and facts in career_memory / evidence.
+- Do NOT invent employers, metrics, or technologies.
+- Each bullet: one achievement, past tense, start with a strong verb.
+- Every bullet must set skill_tags using ONLY slugs from allowed_skills.
+- Prefer skills the job cares about that the candidate can prove.
+- 3 to 5 bullets. No markdown.
+""").strip(),
+)
+
+_RESUME_BULLETS_USER = dedent("""
+Job:
+{job_posting}
+
+Career memory:
+{career_memory}
+
+Allowed skill slugs (ONLY these may appear in skill_tags):
+{allowed_skills}
+
+Write tailored resume bullets for this job.
+""").strip()
+
+
+def resume_bullets_user(memory, job_payload, allowed_skills: list[str]) -> str:
+    return _RESUME_BULLETS_USER.format(
+        job_posting=json.dumps(job_payload, ensure_ascii=False, indent=2),
+        career_memory=json.dumps(memory.model_dump(), ensure_ascii=False, indent=2),
+        allowed_skills=json.dumps(allowed_skills, ensure_ascii=False),
+    )

@@ -6,6 +6,7 @@ from app.database.session import get_db
 from app.models.user_job import JobStatus
 from app.schemas.user_job import (
     RankedJobsResponse,
+    ResumeBulletsResponse,
     UserJobResponse,
     JobEvaluationResponse,
 )
@@ -15,7 +16,10 @@ from app.services.user_job import (
     get_user_job as get_user_job_service,
     update_job_status as update_job_service,
 )
-from app.services.gap_report import evaluate_saved_job as evaluate_saved_job_service
+from app.services.gap_report import (
+    evaluate_saved_job as evaluate_saved_job_service,
+    generate_bullets_for_job,
+)
 
 
 router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
@@ -56,6 +60,16 @@ def evaluate_saved_job(
     return evaluate_saved_job_service(
         job_id=job_id, user_id=user.id, db=db, force=force
     )
+
+
+@router.post("/{job_id}/bullets")
+def generate_bullets(
+    job_id: int,
+    force: bool = Query(False),
+    user=Depends(check_llm_budget),
+    db: Session = Depends(get_db),
+) -> ResumeBulletsResponse:
+    return generate_bullets_for_job(job_id, user.id, db, force=force)
 
 
 @router.get("/{job_id}")

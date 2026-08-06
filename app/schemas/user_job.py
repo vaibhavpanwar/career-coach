@@ -141,3 +141,21 @@ class JobEvaluationResponse(BaseModel):
     input_fingerprint: str
     prompt_version: str
     closest_work: list[ClosestWorkItem] = Field(default_factory=list)
+
+
+class ResumeBullet(BaseModel):
+    text: str
+    skill_tags: list[str] = Field(default_factory=list)
+
+
+class ResumeBulletsResult(BaseModel):
+    bullets: list[ResumeBullet] = Field(min_length=1, max_length=5)
+
+
+class ResumeBulletsResponse(BaseModel):
+    user_job_id: int
+    bullets: list[ResumeBullet]
+    cached: bool = False
+    input_fingerprint: str
+    prompt_version: str
+    stripped_unproven_tags: list[str] = Field(default_factory=list)

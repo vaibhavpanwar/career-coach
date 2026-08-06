@@ -12,13 +12,24 @@ from app.helpers.job_artifacts import (
     get_owned_job,
 )
 from app.helpers.job_match import evaluate_job_match
+from app.helpers.resume_bullets import (
+    generate_resume_bullets,
+    load_allowed_skill_slugs,
+    validate_bullets,
+)
 from app.models.career_memory import CareerMemory
 from app.models.job_artifacts import JobArtifact
-from app.prompts.prompts import JOB_MATCH
+from app.prompts.prompts import JOB_MATCH, RESUME_BULLETS
 from app.schemas.career_memory import CareerMemoryResponse
-from app.schemas.user_job import JobEvaluationResponse, JobMatchResult
+from app.schemas.user_job import (
+    JobEvaluationResponse,
+    JobMatchResult,
+    ResumeBulletsResponse,
+    ResumeBulletsResult,
+)
 
 KIND_EVALUATION = "evaluation"
+KIND_BULLETS = "resume_bullets"
 
 
 def _get_cached_artifact(
@@ -122,4 +133,76 @@ def evaluate_saved_job(
         input_fingerprint=fingerprint,
         prompt_version=JOB_MATCH.version,
         closest_work=closest,
+    )
+
+
+def generate_bullets_for_job(
+    job_id: int, user_id: int, db: Session, *, force: bool = False
+) -> ResumeBulletsResponse:
+    assert_proof_profile_ready(user_id, db)
+    job = get_owned_job(job_id, user_id, db)
+    assert_job_description_sufficient(job)
+    career_mem = db.scalar(select(CareerMemory).where(CareerMemory.user_id == user_id))
+
+    if not career_mem or not career_mem.memory:
+        raise AppError(
+            "Career memory not ready", code="CAREER_MEMORY_NOT_READY", status_code=404
+        )
+
+    fingerprint = artifact_fingerprint(
+        career_memory_updated_at=career_mem.updated_at,
+        job_description=job.description,
+        prompt_version=RESUME_BULLETS.version,
+    )
+    if not force:
+        cached = _get_cached_artifact(job.id, KIND_BULLETS, fingerprint, db)
+        if cached:
+            result = ResumeBulletsResult.model_validate(cached.content)
+            return ResumeBulletsResponse(
+                user_job_id=job.id,
+                bullets=result.bullets,
+                cached=True,
+                input_fingerprint=fingerprint,
+                prompt_version=RESUME_BULLETS.version,
+            )
+
+    allowed = load_allowed_skill_slugs(user_id, db)
+    if not allowed:
+        raise AppError(
+            "No provable skills yet — rebuild Proof Profile / add GitHub evidence.",
+            code="PROFILE_NOT_READY",
+            status_code=409,
+        )
+    memory = CareerMemoryResponse.model_validate(career_mem.memory)
+
+    raw = generate_resume_bullets(
+        memory=memory,
+        user_id=user_id,
+        title=job.title,
+        description=job.description,
+        employer_name=job.employer_name,
+        location=job.location,
+        allowed_skills=sorted(allowed),
+    )
+    bullets, stripped = validate_bullets(raw.bullets, allowed)
+    content = ResumeBulletsResult(bullets=bullets)
+
+    db.add(
+        JobArtifact(
+            user_job_id=job.id,
+            kind=KIND_BULLETS,
+            content=content.model_dump(mode="json"),
+            model=settings.openai_model,
+            prompt_version=RESUME_BULLETS.version,
+            input_fingerprint=fingerprint,
+        )
+    )
+    db.commit()
+    return ResumeBulletsResponse(
+        user_job_id=job.id,
+        bullets=bullets,
+        cached=False,
+        input_fingerprint=fingerprint,
+        prompt_version=RESUME_BULLETS.version,
+        stripped_unproven_tags=stripped,
     )
