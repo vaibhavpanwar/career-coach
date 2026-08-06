@@ -86,7 +86,7 @@ def generate_gap_plan(
     return generate_gap_plan_for_job(job_id, user.id, db, force=force)
 
 
-@router.get("/{job_id}/report")
+@router.post("/{job_id}/report")
 def gap_report(
     job_id: int,
     force: bool = Query(False),
