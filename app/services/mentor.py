@@ -9,16 +9,17 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 
 from app.core.constants import AiFeatures
-from app.helpers.mentor_context import resolve_context_refs
+from app.helpers.mentor_context import list_context_options, resolve_context_refs
 from app.helpers.pricing import estimate_cost
 from app.models.mentor import MentorMessage, MessageRole
 from app.prompts.prompts import MENTOR_CHAT
-from app.schemas.mentor import ContextRef, MessageResponse
+from app.schemas.mentor import ContextRef, ContextRefType, MessageResponse
 
 from app.core.config import settings
 from app.helpers.mentor_tools import TOOL_DEFINITIONS, run_tool
 from app.models.mentor import MentorConversation
 from app.schemas.mentor import (
+    ContextOptionsResponse,
     ConversationCreate,
     ConversationDetailResponse,
     ConversationResponse,
@@ -231,6 +232,25 @@ def send_message(
     db.refresh(assistant_msg)
     return MessageResponse.model_validate(assistant_msg).model_copy(
         update={"attachments": resolved.refs_used or None}
+    )
+
+
+def get_context_options(
+    user_id: int,
+    db: Session,
+    *,
+    type: ContextRefType | None = None,
+    trigger: str | None = None,
+    q: str | None = None,
+    limit: int = 30,
+) -> ContextOptionsResponse:
+    return list_context_options(
+        user_id,
+        db,
+        type=type,
+        trigger=trigger,
+        q=q,
+        limit=limit,
     )
 
 

@@ -76,3 +76,28 @@ class MessageResponse(BaseModel):
 
 class ConversationDetailResponse(ConversationResponse):
     messages: list[MessageResponse] = []
+
+
+class ContextTypeMeta(BaseModel):
+    """Top-level @ menu entry (repo / job / resume / career)."""
+
+    type: ContextRefType
+    label: str
+    trigger: str  # what user types after @: repo, job, resume, career
+    needs_id: bool
+    available: bool = True
+    count: int | None = None  # for id-based types
+
+
+class ContextOptionItem(BaseModel):
+    """Pickable row after @type — maps 1:1 to ContextRef for send_message."""
+
+    type: ContextRefType
+    id: int | None = None
+    label: str
+    subtitle: str | None = None
+
+
+class ContextOptionsResponse(BaseModel):
+    types: list[ContextTypeMeta]
+    options: list[ContextOptionItem] = Field(default_factory=list)

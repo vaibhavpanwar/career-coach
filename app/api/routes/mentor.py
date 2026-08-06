@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import check_llm_budget
 from app.auth.deps import get_current_user
 from app.database.session import get_db
 from app.schemas.mentor import (
+    ContextOptionsResponse,
+    ContextRefType,
     ConversationCreate,
     ConversationDetailResponse,
     ConversationResponse,
@@ -13,12 +15,48 @@ from app.schemas.mentor import (
 )
 from app.services.mentor import (
     create_conversation as create_conversation_service,
+    get_context_options as get_context_options_service,
     list_conversations as list_conversations_service,
     get_conversation as get_conversation_service,
     send_message as send_message_service,
 )
 
 router = APIRouter(prefix="/mentor", tags=["mentor"])
+
+
+@router.get("/context-options")
+def context_options(
+    type: ContextRefType | None = Query(
+        default=None,
+        description="Filter: github_repo | user_job | resume | career_memory",
+    ),
+    trigger: str | None = Query(
+        default=None,
+        description="What user typed after @: repo, job, resume, career, memory",
+    ),
+    q: str | None = Query(
+        default=None,
+        description="Search within options (repo name, job title, …)",
+    ),
+    limit: int = Query(default=30, ge=1, le=30),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ContextOptionsResponse:
+    """
+    Autocomplete for mentor @-mentions.
+
+    - `@` alone → types menu (options empty)
+    - `@repo` / `?trigger=repo` → repo options
+    - `@repo fro` / `?trigger=repo&q=fro` → filtered repos
+    """
+    return get_context_options_service(
+        user_id=user.id,
+        db=db,
+        type=type,
+        trigger=trigger,
+        q=q,
+        limit=limit,
+    )
 
 
 @router.post("/conversations")
