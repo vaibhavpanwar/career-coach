@@ -25,6 +25,19 @@ from app.schemas.mentor import (
 from app.services.llm_ledger import record_llm_call
 
 
+def _final_reply(msg) -> str:
+    """Local reasoning models sometimes leave content empty and put text in reasoning."""
+    reply = (msg.content or "").strip()
+    if not reply:
+        reply = (getattr(msg, "reasoning", None) or "").strip()
+    if not reply and hasattr(msg, "model_dump"):
+        dumped = msg.model_dump(exclude_none=True)
+        reply = (dumped.get("reasoning") or "").strip()
+    if not reply:
+        reply = "I looked up your data but returned an empty answer. Please try again."
+    return reply
+
+
 def chat(
     user_id: int,
     message: str,
@@ -93,7 +106,7 @@ def chat(
 
         if not msg.tool_calls:
             return MentorChatResponse(
-                reply=(msg.content or "").strip(),
+                reply=_final_reply(msg),
                 tools_used=tools_used,
             )
 
@@ -173,7 +186,9 @@ def send_message(
 
     db.commit()
     db.refresh(assistant_msg)
-    return MessageResponse.model_validate(assistant_msg)
+    return MessageResponse.model_validate(assistant_msg).model_copy(
+        update={"attachments": resolved.refs_used or None}
+    )
 
 
 def create_conversation(
