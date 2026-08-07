@@ -1,3 +1,4 @@
+from app.models.background_job import BackgroundJob
 from app.models.job_artifacts import JobArtifact
 from app.models.llm_call import LLMCall, LLMCallPayload
 from app.models.profile import Profile
@@ -31,4 +32,5 @@ __all__ = [
     "RepoSkill",
     "UserSkill",
     "JobArtifact",
+    "BackgroundJob",
 ]

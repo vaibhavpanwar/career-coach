@@ -94,13 +94,12 @@
 
 ---
 
-## Plan note (post Phase 9)
+## Plan note (revised track)
 
-- Phase 9 wrapped — mentor chat + conversations + tools done
-- Next = **Phase 10**: embed existing long text (resume / README / saved JDs) + retrieve tool
-- Upload-first document vault still not core
-- See `docs/roadmap.md` Phase 10+
-- **Revised plan:** Phase 2 Proof Profile core done; leftover polish = **Phase X** in `docs/revised_plan.md`
+- **Revised Phase 5 Mentor v2** wrapped — stream, attachments, window/summary, busy lock, context meter
+- Next = **Revised Phase 6**: ARQ + Redis background jobs (`github_sync`, proof profile rebuild)
+- Old roadmap Phase 9 mentor MVP still stands as foundation; v2 is production-grade chat
+- Phase X polish still parked in `docs/revised_plan.md` (seen vs saved, etc.)
 
 ---
 
@@ -114,6 +113,23 @@
 - Resume `intelligence.skills` = claims; work-ex bullets + project tech = `attested` (not fake `proven`)
 - No personal GitHub is a real segment — career evidence keeps the product honest for seniors
 - Ship the gate first; provenance/onboarding/README LLM/rate-limit = Phase X, not blockers
+
+---
+
+## Revised plan — Phase 5 Mentor v2 (what I learned)
+
+- Attachments = **refs not content** (`{type, id}`); resolve via same `TOOL_HANDLERS` / helpers — no duplicate SQL path
+- `@` UX: `GET /context-options?trigger=&q=` → pick → `context_refs` on message; max 3 + ~8k char budget
+- Prompt conflicts matter: “prefer attached” vs “always list_github_repos” — version bump + priority rules
+- Circular FK (`conversations.summarized_upto` ↔ `messages`) → ORM needs explicit `foreign_keys=`
+- SSE: `StreamingResponse` + `event:/data:` lines; acquire `CONVERSATION_BUSY` **before** stream starts (429 not broken SSE)
+- Soft lock: `busy_at` + TTL (row lock alone dies after `commit` mid-stream)
+- Split layers: `helpers/mentor_chat.py` (LLM loop) vs `services/mentor.py` (persist / lock / window)
+- History window: last N verbatim + rolling `summary` / `summarized_upto_message_id`; summarize before chat when stale
+- Observability: turn totals (`tokens_*`, `cost`, `latency`, `finish_reason`) ≠ per-round `llm_calls` ledger
+- Context meter: **last** round `prompt_tokens` vs `MODEL_CONTEXT_LIMITS` (sum of rounds = cost, last = window fill)
+- Local reasoning models: empty `content` → fall back to `reasoning` / guard string
+- Keep JSON `POST .../messages` + SSE stream both while frontend settles
 
 ---
 
