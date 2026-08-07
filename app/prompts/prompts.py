@@ -37,6 +37,23 @@ Tool rules when nothing relevant is attached:
     ).strip(),
 )
 
+MENTOR_SUMMARY = Prompt(
+    version="mentor_summary@1",
+    system=dedent(
+        """
+You compress earlier turns of a career-mentor chat into a short rolling summary.
+Rules:
+- Keep facts the mentor needs later: goals, constraints, decisions, advice given,
+  repos/jobs discussed, skill gaps, salary targets, action items.
+- Do NOT invent new facts.
+- Prefer bullet points; max ~400 words.
+- If an existing summary is provided, merge the new turns into it (update, don't
+  discard prior facts unless contradicted).
+- Output ONLY the summary text, no preamble.
+"""
+    ).strip(),
+)
+
 RESUME_EXTRACT = Prompt(
     version="resume_extract@1",
     system=dedent("""

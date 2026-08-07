@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.helpers.mentor_chat import EMPTY_REPLY, chat, chat_stream
 from app.helpers.mentor_context import list_context_options, resolve_context_refs
-from app.helpers.mentor_history import HistoryWindow, build_history_window
+from app.helpers.mentor_history import (
+    HistoryWindow,
+    build_history_window,
+    ensure_conversation_summary,
+)
 from app.models.mentor import MentorConversation, MentorMessage, MessageRole
 from app.prompts.prompts import MENTOR_CHAT
 from app.schemas.mentor import (
@@ -37,8 +41,23 @@ def _get_owned_conversation(
     return conv
 
 
-def _window_for(conv: MentorConversation) -> HistoryWindow:
-    return build_history_window(conv)
+def _window_for(
+    conv: MentorConversation,
+    *,
+    user_id: int,
+    db: Session,
+    commit_summary: bool = False,
+) -> HistoryWindow:
+    window = build_history_window(conv)
+    if not window.needs_summarize:
+        return window
+    return ensure_conversation_summary(
+        conv,
+        window,
+        user_id=user_id,
+        db=db,
+        commit=commit_summary,
+    )
 
 
 def _touch_conversation(
@@ -91,8 +110,8 @@ def send_message(
 ) -> MessageResponse:
     conv = _get_owned_conversation(conversation_id, user_id, db)
     resolved = resolve_context_refs(context_refs or [], user_id=user_id, db=db)
-    # Window before persisting this turn — avoid duplicating the new user message.
-    window = _window_for(conv)
+    # Window (+ optional summary refresh) before persisting this turn
+    window = _window_for(conv, user_id=user_id, db=db, commit_summary=False)
 
     db.add(
         MentorMessage(
@@ -148,7 +167,8 @@ def send_message_stream(
     """
     conv = _get_owned_conversation(conversation_id, user_id, db)
     resolved = resolve_context_refs(context_refs or [], user_id=user_id, db=db)
-    window = _window_for(conv)
+    # Commit summary before streaming so a dropped stream still keeps the fold
+    window = _window_for(conv, user_id=user_id, db=db, commit_summary=True)
 
     user_msg = MentorMessage(
         conversation_id=conv.id,
@@ -165,7 +185,8 @@ def send_message_stream(
             "conversation_id": conv.id,
             "user_message_id": user_msg.id,
             "attachments": resolved.refs_used,
-            "needs_summarize": window.needs_summarize,
+            "used_summary": bool(window.summary),
+            "history_messages": len(window.history),
         },
     )
 
