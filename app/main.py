@@ -13,6 +13,7 @@ from app.api.routes.github_repo import router as github_repo_router
 from app.api.routes.career_memory import router as career_memory_router
 from app.api.routes.user_job import router as user_job_router
 from app.api.routes.mentor import router as mentor_router
+from app.api.routes.background_job import router as background_job_router
 from app.core.config import settings
 from app.core.context import set_request_id
 from app.core.errors import error_body, register_exception_handlers
@@ -64,6 +65,7 @@ app.include_router(career_memory_router)
 app.include_router(user_job_router)
 app.include_router(mentor_router)
 app.include_router(proof_profile_router)
+app.include_router(background_job_router)
 
 
 @app.get("/health")

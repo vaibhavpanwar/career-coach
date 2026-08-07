@@ -1,19 +1,20 @@
 from datetime import datetime, timezone
+from sqlalchemy import select
 from typing import Any
 from fastapi import status
-from sqlalchemy import Select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.models import BackgroundJob
 from app.models.background_job import BGJobStatus
+from app.schemas.background_job import BackgroundJobResponse
 
 
 KIND_GITHUB_SYNC = "github_sync"
 KIND_PROOF_PROFILE_REBUILD = "proof_profile_rebuild"
 
 
-def create_job(db: Session, *, user_id: int, kind: BGJobStatus):
+def create_job(db: Session, *, user_id: int, kind: str):
     new_job = BackgroundJob(
         user_id=user_id,
         kind=kind,
@@ -32,16 +33,16 @@ def get_jobs(
     db: Session,
     *,
     user_id: int,
-):
+) -> list[BackgroundJobResponse]:
     jobs = db.scalars(
-        Select(BackgroundJob).where(BackgroundJob.user_id == user_id)
+        select(BackgroundJob).where(BackgroundJob.user_id == user_id)
     ).all()
-    return jobs
+    return [BackgroundJobResponse.model_validate(j) for j in jobs]
 
 
-def get_job(db: Session, *, user_id: int, job_id: int):
+def get_job(db: Session, *, user_id: int, job_id: int) -> BackgroundJobResponse:
     job = db.scalar(
-        Select(BackgroundJob).where(
+        select(BackgroundJob).where(
             BackgroundJob.user_id == user_id, BackgroundJob.id == job_id
         )
     )
@@ -52,7 +53,7 @@ def get_job(db: Session, *, user_id: int, job_id: int):
             code="JOB_NOT_FOUND",
             status_code=status.HTTP_404_NOT_FOUND,
         )
-    return job
+    return BackgroundJobResponse.model_validate(job)
 
 
 def mark_running(db: Session, job: BackgroundJob) -> BackgroundJob:

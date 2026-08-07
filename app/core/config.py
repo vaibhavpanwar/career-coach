@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     rate_limit_llm_per_minute: int = 20
     rate_limit_write_per_minute: int = 60
-    redis_url: str = "http://localhost:6379"
+    redis_url: str = "redis://localhost:6379"
 
     @property
     def is_production(self) -> bool:

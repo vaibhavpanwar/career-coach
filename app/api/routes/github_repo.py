@@ -1,22 +1,27 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+from starlette.status import HTTP_202_ACCEPTED
 
 from app.auth.deps import get_current_user
 from app.database.session import get_db
+from app.helpers.queue import enqueue_github_sync
+from app.schemas.background_job import BackgroundJobResponse
+from app.services.background_job import KIND_GITHUB_SYNC, create_job
 from app.services.github_repo import (
     list_user_repos as list_user_repos_service,
-    sync_repos as sync_repos_service,
 )
 
 router = APIRouter(prefix="/github", tags=["github"])
 
 
-@router.post("/sync")
+@router.post("/sync", status_code=HTTP_202_ACCEPTED)
 def sync_repos(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return sync_repos_service(user_id=user.id, db=db)
+    job = create_job(db, user_id=user.id, kind=KIND_GITHUB_SYNC)
+    enqueue_github_sync(job_id=job.id, user_id=user.id)
+    return BackgroundJobResponse.model_validate(job)
 
 
 @router.get("/repos")
