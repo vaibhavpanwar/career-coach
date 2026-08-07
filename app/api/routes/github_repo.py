@@ -6,7 +6,7 @@ from app.auth.deps import get_current_user
 from app.database.session import get_db
 from app.helpers.queue import enqueue_github_sync
 from app.schemas.background_job import BackgroundJobResponse
-from app.services.background_job import KIND_GITHUB_SYNC, create_job
+from app.services.background_job import KIND_GITHUB_SYNC, start_job
 from app.services.github_repo import (
     list_user_repos as list_user_repos_service,
 )
@@ -19,8 +19,12 @@ def sync_repos(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    job = create_job(db, user_id=user.id, kind=KIND_GITHUB_SYNC)
-    enqueue_github_sync(job_id=job.id, user_id=user.id)
+    job = start_job(
+        db,
+        user_id=user.id,
+        kind=KIND_GITHUB_SYNC,
+        enqueue=enqueue_github_sync,
+    )
     return BackgroundJobResponse.model_validate(job)
 
 

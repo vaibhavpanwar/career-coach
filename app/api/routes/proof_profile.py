@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+from starlette.status import HTTP_202_ACCEPTED
 
 from app.auth.deps import get_current_user
 from app.database.session import get_db
+from app.helpers.queue import enqueue_proof_profile_rebuild
+from app.schemas.background_job import BackgroundJobResponse
+from app.services.background_job import KIND_PROOF_PROFILE_REBUILD, start_job
 from app.services.proof_profile import (
     get_proof_profile_summary as get_proof_profile_summary_service,
-    rebuild_proof_profile as rebuild_proof_profile_service,
     get_proof_profile as get_proof_profile_service,
     get_proof_skill as get_proof_skill_service,
 )
@@ -25,11 +28,17 @@ def get_proof_profile_summary(
     return get_proof_profile_summary_service(user_id=user.id, db=db)
 
 
-@router.post("/rebuild")
+@router.post("/rebuild", status_code=HTTP_202_ACCEPTED)
 def rebuild_proof_profile(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    return rebuild_proof_profile_service(user_id=user.id, db=db)
+    job = start_job(
+        db,
+        user_id=user.id,
+        kind=KIND_PROOF_PROFILE_REBUILD,
+        enqueue=enqueue_proof_profile_rebuild,
+    )
+    return BackgroundJobResponse.model_validate(job)
 
 
 @router.get("/skills/{slug}")

@@ -1,4 +1,7 @@
+from collections.abc import Callable
+
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.redis import get_redis_settings
 from app.database.session import SessionLocal
@@ -7,45 +10,83 @@ from app.services.background_job import (
     mark_failed,
     mark_running,
     mark_succeeded,
+    update_job_progress,
 )
 from app.services.github_repo import sync_repos
+from app.services.proof_profile import rebuild_proof_profile
 
 
-async def github_sync(ctx, job_id: int, user_id: int) -> str:
+def _load_job(db: Session, job_id: int, user_id: int) -> BackgroundJob | None:
+    return db.scalar(
+        select(BackgroundJob).where(
+            BackgroundJob.id == job_id,
+            BackgroundJob.user_id == user_id,
+        )
+    )
+
+
+def _run_job(
+    job_id: int,
+    user_id: int,
+    *,
+    work: Callable[[Session], dict],
+    error_code: str,
+) -> str:
     db = SessionLocal()
     try:
-        job = db.scalar(
-            select(BackgroundJob).where(
-                BackgroundJob.id == job_id,
-                BackgroundJob.user_id == user_id,
-            )
-        )
+        job = _load_job(db, job_id, user_id)
         if job is None:
             return "missing"
 
         mark_running(db, job)
 
         try:
-            # existing service — same logic, ab HTTP ke bahar
-            result = sync_repos(user_id=user_id, db=db)
-        except Exception as e:
-            # can try re-fetch
-            job = db.get(BackgroundJob, job_id)
+            result = work(db)
+        except Exception as exc:
             mark_failed(
                 db,
                 job,
-                error={"code": "GITHUB_SYNC_FAILED", "message": str(e)},
+                error={"code": error_code, "message": str(exc)},
             )
-            raise  # ARQ ko pata chale fail hua (optional)
+            raise
 
-        job = db.get(BackgroundJob, job_id)
         mark_succeeded(db, job, result=result)
         return "ok"
     finally:
         db.close()
 
 
+async def github_sync(ctx, job_id: int, user_id: int) -> str:
+    def work(db):
+        return sync_repos(
+            user_id=user_id,
+            db=db,
+            on_progress=lambda current, total: update_job_progress(
+                job_id, current=current, total=total
+            ),
+        )
+
+    return _run_job(
+        job_id,
+        user_id,
+        work=work,
+        error_code="GITHUB_SYNC_FAILED",
+    )
+
+
+async def proof_profile_rebuild(ctx, job_id: int, user_id: int) -> str:
+    def work(db):
+        return rebuild_proof_profile(user_id=user_id, db=db)
+
+    return _run_job(
+        job_id,
+        user_id,
+        work=work,
+        error_code="PROOF_PROFILE_REBUILD_FAILED",
+    )
+
+
 class WorkerSettings:
-    functions = [github_sync]  # demo hata sakte ho
+    functions = [github_sync, proof_profile_rebuild]
     redis_settings = get_redis_settings()
     job_timeout = 60 * 30

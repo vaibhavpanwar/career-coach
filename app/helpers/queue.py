@@ -1,5 +1,6 @@
 import asyncio
 from typing import Any
+
 from arq import create_pool
 from fastapi import status
 
@@ -18,7 +19,6 @@ async def _enqueue(func_name: str, *args: Any) -> None:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 retryable=True,
             )
-
     finally:
         await redis.aclose()
 
@@ -39,5 +39,9 @@ def enqueue_job(function_name: str, *args: Any) -> None:
         ) from exc
 
 
-def enqueue_github_sync(*, job_id, user_id):
+def enqueue_github_sync(*, job_id: int, user_id: int) -> None:
     enqueue_job("github_sync", job_id, user_id)
+
+
+def enqueue_proof_profile_rebuild(*, job_id: int, user_id: int) -> None:
+    enqueue_job("proof_profile_rebuild", job_id, user_id)

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime, timezone
 from decimal import Decimal
 import re
@@ -310,7 +311,12 @@ def _upsert_commits(
     return count
 
 
-def sync_repos(user_id: int, db: Session) -> dict:
+def sync_repos(
+    user_id: int,
+    db: Session,
+    *,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> dict:
     gh_connection = db.scalar(
         select(GithubConnection).where(GithubConnection.user_id == user_id)
     )
@@ -327,6 +333,9 @@ def sync_repos(user_id: int, db: Session) -> dict:
 
     try:
         remote_repos = list_repos(access_token=token)
+        total = len(remote_repos)
+        if on_progress is not None:
+            on_progress(0, total)
 
         for repo in remote_repos:
             github_repo_id = repo["id"]
@@ -395,6 +404,8 @@ def sync_repos(user_id: int, db: Session) -> dict:
                 db.execute(delete(RepoSkill).where(RepoSkill.repo_id == existing.id))
 
             synced_repos += 1
+            if on_progress is not None:
+                on_progress(synced_repos, total)
 
         gh_connection.last_synced_at = datetime.now(timezone.utc)
 
