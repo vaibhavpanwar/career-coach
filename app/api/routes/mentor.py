@@ -122,20 +122,20 @@ def send_message_stream(
     SSE stream for mentor chat.
 
     Events: meta → (tool_start | tool_end | token)* → done | error
+    CONVERSATION_BUSY raises HTTP 429 before the stream starts.
     """
-    # Fail fast (not as SSE) if conversation missing / not owned
-    get_conversation_service(
-        user_id=user.id, conversation_id=conversation_id, db=db
+    # Acquire lock + build iterator NOW (not inside StreamingResponse),
+    # so busy / 404 surface as normal HTTP errors.
+    events = send_message_stream_service(
+        conversation_id=conversation_id,
+        user_id=user.id,
+        message=data.message,
+        context_refs=data.context_refs,
+        db=db,
     )
 
     def gen():
-        for event, payload in send_message_stream_service(
-            conversation_id=conversation_id,
-            user_id=user.id,
-            message=data.message,
-            context_refs=data.context_refs,
-            db=db,
-        ):
+        for event, payload in events:
             yield _sse(event, payload)
 
     return StreamingResponse(

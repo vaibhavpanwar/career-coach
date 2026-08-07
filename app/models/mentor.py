@@ -52,6 +52,11 @@ class MentorConversation(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    # Soft lock while a reply is generating (stream-safe across commits)
+    busy_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -95,6 +100,9 @@ class MentorMessage(Base):
     cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     finish_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Context window meter (last LLM round prompt size vs model limit)
+    context_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    context_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

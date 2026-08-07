@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.constants import AiFeatures
 from app.helpers.mentor_tools import TOOL_DEFINITIONS, run_tool
-from app.helpers.pricing import estimate_cost
+from app.helpers.pricing import context_remaining, estimate_cost, get_context_limit
 from app.prompts.prompts import MENTOR_CHAT
 from app.schemas.mentor import MentorChatResponse
 from app.services.llm_ledger import record_llm_call
@@ -35,6 +35,8 @@ class TurnMetrics:
     cost_usd: Decimal = field(default_factory=lambda: Decimal("0"))
     saw_usage: bool = False
     tools_used: list[str] = field(default_factory=list)
+    # Last round's prompt size = how full the context window was
+    last_prompt_tokens: int | None = None
 
     def add_usage(
         self,
@@ -45,6 +47,8 @@ class TurnMetrics:
         latency_ms: int,
     ) -> None:
         self.latency_ms += latency_ms
+        if prompt_tokens is not None:
+            self.last_prompt_tokens = prompt_tokens
         if prompt_tokens is None or completion_tokens is None:
             return
         self.saw_usage = True
@@ -55,6 +59,8 @@ class TurnMetrics:
             self.cost_usd += piece
 
     def as_observability(self, *, model: str, finish_reason: str) -> dict[str, Any]:
+        limit = get_context_limit(model)
+        ctx = self.last_prompt_tokens
         return {
             "model": model,
             "prompt_version": MENTOR_CHAT.version,
@@ -64,6 +70,9 @@ class TurnMetrics:
             "latency_ms": self.latency_ms,
             "finish_reason": finish_reason,
             "tools_used": list(self.tools_used),
+            "context_tokens": ctx,
+            "context_limit": limit,
+            "context_remaining": context_remaining(ctx, limit),
         }
 
 

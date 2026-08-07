@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from app.models.mentor import MessageRole
 
@@ -39,6 +39,9 @@ class MentorChatResponse(BaseModel):
     cost_usd: Decimal | None = None
     latency_ms: int | None = None
     finish_reason: str | None = None  # stop | tool_limit | error
+    context_tokens: int | None = None
+    context_limit: int | None = None
+    context_remaining: int | None = None
 
 
 class ConversationCreate(BaseModel):
@@ -72,6 +75,15 @@ class MessageResponse(BaseModel):
     cost_usd: Decimal | None = None
     latency_ms: int | None = None
     finish_reason: str | None = None  # stop | tool_limit | error
+    context_tokens: int | None = None
+    context_limit: int | None = None
+
+    @computed_field
+    @property
+    def context_remaining(self) -> int | None:
+        if self.context_tokens is None or self.context_limit is None:
+            return None
+        return max(0, self.context_limit - self.context_tokens)
 
 
 class ConversationDetailResponse(ConversationResponse):
