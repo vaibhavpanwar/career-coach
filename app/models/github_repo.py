@@ -46,7 +46,16 @@ class GithubRepo(Base):
     pushed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-
+    is_fork: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    manifests: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    size_kb: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    topics: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
+    default_branch: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    skills_extracted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     languages: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     readme_text: Mapped[str | None] = mapped_column(Text, nullable=True)
 

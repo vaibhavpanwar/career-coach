@@ -74,3 +74,4 @@ Thumbs.db
 app/test.py
 
 dump.js
+.env.local

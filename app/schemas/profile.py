@@ -8,6 +8,9 @@ class ProfileUpdateRequest(BaseModel):
     preferred_roles: list[str] | None = None
     preferred_locations: list[str] | None = None
     salary_expectation: int | None = None
+    target_role: str | None = None
+    country: str | None = None  # 2-letter, e.g. "IN"
+    timezone: str | None = None
 
 
 class ProfileRequest(BaseModel):
@@ -17,6 +20,9 @@ class ProfileRequest(BaseModel):
     preferred_roles: list[str]
     preferred_locations: list[str]
     salary_expectation: int
+    target_role: str | None = None
+    country: str | None = None
+    timezone: str | None = None
 
 
 class ProfileResponse(ProfileRequest):
@@ -24,3 +30,4 @@ class ProfileResponse(ProfileRequest):
 
     id: int
     user_id: int
+    inferred_from_resume: bool = False

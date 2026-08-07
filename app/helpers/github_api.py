@@ -17,6 +17,8 @@ def _auth_headers(access_token: str) -> dict[str, str]:
 
 
 def _raise_github_error(response: httpx.Response, action: str) -> None:
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="GitHub unauthorized")
     raise HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
         detail=f"GitHub {action} failed ({response.status_code}): {response.text[:500]}",
@@ -43,6 +45,9 @@ def list_repos(access_token: str, *, per_page: int = 100) -> list[dict]:
                     "affiliation": "owner,collaborator,organization_member",
                 },
             )
+            if response.status_code == 401:
+                raise HTTPException(status_code=401, detail="GitHub unauthorized")
+
             if response.status_code >= 400:
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
@@ -57,7 +62,8 @@ def list_repos(access_token: str, *, per_page: int = 100) -> list[dict]:
 
             if len(batch) < per_page:
                 break
-
+            # uncomment this later
+            # break
             page += 1
 
     return repos
@@ -123,3 +129,35 @@ def list_repo_commits(
                 break
             page += 1
     return commits
+
+
+def fetch_repo_file(access_token: str, full_name: str, path: str) -> str | None:
+    """
+    GET /repos/{full_name}/contents/{path}
+    Returns decoded file text, or None if missing / not a file.
+    """
+    with httpx.Client(timeout=30.0) as client:
+        response = client.get(
+            f"{API_BASE}/repos/{full_name}/contents/{path}",
+            headers=_auth_headers(access_token),
+        )
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            _raise_github_error(response, f"file {path} in {full_name}")
+
+        payload = response.json()
+        # directory listing returns a list — we only want a single file
+        if isinstance(payload, list):
+            return None
+        if payload.get("type") != "file":
+            return None
+
+        content = payload.get("content")
+        if not content:
+            return None
+
+        encoding = payload.get("encoding")
+        if encoding == "base64":
+            return base64.b64decode(content).decode("utf-8", errors="replace")
+        return str(content)

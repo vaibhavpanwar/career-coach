@@ -1,31 +1,50 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+from app.api.deps import check_llm_budget
 from app.auth.deps import get_current_user
 from app.database.session import get_db
 from app.models.user_job import JobStatus
 from app.schemas.user_job import (
-    EvaluateJobRequest,
-    JSearchJobResponse,
-    UserJobRequest,
+    GapPlanResponse,
+    GapReportResponse,
+    RankedJobsResponse,
+    ResumeBulletsResponse,
     UserJobResponse,
+    JobEvaluationResponse,
 )
 from app.services.user_job import (
     fetch_user_jobs as fetch_user_jobs_service,
-    save_job as save_job_service,
     list_user_jobs as list_user_jobs_service,
     get_user_job as get_user_job_service,
     update_job_status as update_job_service,
-    evaluate_job as evaluate_job_service,
 )
+from app.services.gap_report import (
+    evaluate_saved_job as evaluate_saved_job_service,
+    generate_bullets_for_job,
+    generate_gap_plan_for_job,
+    get_gap_report,
+)
+
 
 router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
 
 
 @router.get("/search")
 def fetch_user_jobs(
-    user=Depends(get_current_user), db: Session = Depends(get_db)
-) -> JSearchJobResponse:
-    return fetch_user_jobs_service(user_id=user.id, db=db)
+    q: str | None = Query(
+        None,
+        description="Optional full search query override. If omitted, built from profile.",
+        min_length=2,
+        max_length=200,
+    ),
+    force: bool = Query(
+        False,
+        description="Skip short cache and hit JSearch again.",
+    ),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RankedJobsResponse:
+    return fetch_user_jobs_service(user_id=user.id, db=db, q=q, force=force)
 
 
 @router.get("")
@@ -35,14 +54,46 @@ def list_user_jobs(
     return list_user_jobs_service(user_id=user.id, db=db)
 
 
-@router.post("/evaluate")
-def evaluate_job(
-    data: EvaluateJobRequest,
+@router.post("/{job_id}/evaluate")
+def evaluate_saved_job(
+    job_id: int,
     force: bool = Query(False),
-    user=Depends(get_current_user),
+    user=Depends(check_llm_budget),
     db: Session = Depends(get_db),
-) -> UserJobResponse:
-    return evaluate_job_service(data=data, user_id=user.id, db=db, force=force)
+) -> JobEvaluationResponse:
+    return evaluate_saved_job_service(
+        job_id=job_id, user_id=user.id, db=db, force=force
+    )
+
+
+@router.post("/{job_id}/bullets")
+def generate_bullets(
+    job_id: int,
+    force: bool = Query(False),
+    user=Depends(check_llm_budget),
+    db: Session = Depends(get_db),
+) -> ResumeBulletsResponse:
+    return generate_bullets_for_job(job_id, user.id, db, force=force)
+
+
+@router.post("/{job_id}/gap-plan")
+def generate_gap_plan(
+    job_id: int,
+    force: bool = Query(False),
+    user=Depends(check_llm_budget),
+    db: Session = Depends(get_db),
+) -> GapPlanResponse:
+    return generate_gap_plan_for_job(job_id, user.id, db, force=force)
+
+
+@router.post("/{job_id}/report")
+def gap_report(
+    job_id: int,
+    force: bool = Query(False),
+    user=Depends(check_llm_budget),
+    db: Session = Depends(get_db),
+) -> GapReportResponse:
+    return get_gap_report(job_id, user.id, db, force=force)
 
 
 @router.get("/{job_id}")
@@ -52,13 +103,6 @@ def get_user_job(
     db: Session = Depends(get_db),
 ) -> UserJobResponse:
     return get_user_job_service(job_id=job_id, user_id=user.id, db=db)
-
-
-@router.post("")
-def save_job(
-    data: UserJobRequest, user=Depends(get_current_user), db: Session = Depends(get_db)
-) -> UserJobResponse:
-    return save_job_service(data=data, user_id=user.id, db=db)
 
 
 @router.put("/{job_id}")

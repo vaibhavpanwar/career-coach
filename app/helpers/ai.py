@@ -1,9 +1,11 @@
+import time
 from typing import Any
 
 import instructor
 from openai import OpenAI
 
 from app.core.config import settings
+from app.services.llm_ledger import record_llm_call
 
 
 def get_instructor_client(
@@ -24,6 +26,9 @@ def extract_structured(
     messages: list[dict[str, Any]],
     response_model: type,
     *,
+    feature: str,
+    prompt_version: str | None = None,
+    user_id: int | None = None,
     temperature: float = 0,
     thinking: str = "none",
     model: str | None = None,
@@ -32,10 +37,36 @@ def extract_structured(
     if client is None:
         client = get_instructor_client()
 
-    return client.chat.completions.create(
-        model=model or settings.openai_model,
-        messages=messages,
-        temperature=temperature,
-        response_model=response_model,
-        extra_body={"reasoning_effort": thinking},
-    )
+    model = model or settings.openai_model
+    started = time.perf_counter()
+
+    response = None
+    completion = None
+    error: Exception | None = None
+
+    try:
+        response, completion = client.chat.completions.create_with_completion(
+            model=model,
+            messages=messages,
+            temperature=temperature,
+            response_model=response_model,
+            extra_body={"reasoning_effort": thinking},
+        )
+        return response
+    except Exception as exc:
+        error = exc
+        raise
+    finally:
+        usage = getattr(completion, "usage", None)
+        record_llm_call(
+            feature=feature,
+            model=model,
+            prompt_version=prompt_version,
+            user_id=user_id,
+            messages=messages,
+            response=response,
+            prompt_tokens=getattr(usage, "prompt_tokens", None),
+            completion_tokens=getattr(usage, "completion_tokens", None),
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            error=error,
+        )
