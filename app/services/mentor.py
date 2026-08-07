@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.helpers.mentor_chat import EMPTY_REPLY, chat, chat_stream
 from app.helpers.mentor_context import list_context_options, resolve_context_refs
+from app.helpers.mentor_history import HistoryWindow, build_history_window
 from app.models.mentor import MentorConversation, MentorMessage, MessageRole
 from app.prompts.prompts import MENTOR_CHAT
 from app.schemas.mentor import (
@@ -36,8 +37,8 @@ def _get_owned_conversation(
     return conv
 
 
-def _history(conv: MentorConversation) -> list[dict]:
-    return [{"role": m.role.value, "content": m.content} for m in conv.messages]
+def _window_for(conv: MentorConversation) -> HistoryWindow:
+    return build_history_window(conv)
 
 
 def _touch_conversation(
@@ -90,6 +91,8 @@ def send_message(
 ) -> MessageResponse:
     conv = _get_owned_conversation(conversation_id, user_id, db)
     resolved = resolve_context_refs(context_refs or [], user_id=user_id, db=db)
+    # Window before persisting this turn — avoid duplicating the new user message.
+    window = _window_for(conv)
 
     db.add(
         MentorMessage(
@@ -105,8 +108,9 @@ def send_message(
         user_id=user_id,
         message=message,
         db=db,
-        history=_history(conv),
+        history=window.history,
         context_blocks=resolved.blocks,
+        conversation_summary=window.summary,
     )
 
     assistant_msg = _persist_assistant(
@@ -144,7 +148,7 @@ def send_message_stream(
     """
     conv = _get_owned_conversation(conversation_id, user_id, db)
     resolved = resolve_context_refs(context_refs or [], user_id=user_id, db=db)
-    history = _history(conv)
+    window = _window_for(conv)
 
     user_msg = MentorMessage(
         conversation_id=conv.id,
@@ -161,6 +165,7 @@ def send_message_stream(
             "conversation_id": conv.id,
             "user_message_id": user_msg.id,
             "attachments": resolved.refs_used,
+            "needs_summarize": window.needs_summarize,
         },
     )
 
@@ -173,8 +178,9 @@ def send_message_stream(
             user_id=user_id,
             message=message,
             db=db,
-            history=history,
+            history=window.history,
             context_blocks=resolved.blocks,
+            conversation_summary=window.summary,
         ):
             if event == "token":
                 streamed_reply += payload.get("text") or ""

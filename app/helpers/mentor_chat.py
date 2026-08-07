@@ -79,8 +79,19 @@ def build_chat_messages(
     *,
     history: list[dict] | None = None,
     context_blocks: list[str] | None = None,
+    conversation_summary: str | None = None,
 ) -> list[dict]:
     messages: list[dict] = [{"role": "system", "content": MENTOR_CHAT.system}]
+    if conversation_summary:
+        messages.append(
+            {
+                "role": "user",
+                "content": (
+                    "Conversation so far (summary of earlier turns):\n"
+                    f"{conversation_summary}"
+                ),
+            }
+        )
     if history:
         messages.extend(history)
     if context_blocks:
@@ -219,10 +230,14 @@ def chat(
     history: list[dict] | None = None,
     max_rounds: int = DEFAULT_MAX_ROUNDS,
     context_blocks: list[str] | None = None,
+    conversation_summary: str | None = None,
 ) -> MentorChatResponse:
     client = make_client()
     messages = build_chat_messages(
-        message, history=history, context_blocks=context_blocks
+        message,
+        history=history,
+        context_blocks=context_blocks,
+        conversation_summary=conversation_summary,
     )
     metrics = TurnMetrics()
     model = settings.openai_model
@@ -300,11 +315,15 @@ def chat_stream(
     history: list[dict] | None = None,
     max_rounds: int = DEFAULT_MAX_ROUNDS,
     context_blocks: list[str] | None = None,
+    conversation_summary: str | None = None,
 ) -> Iterator[tuple[str, dict]]:
     """Yields (event, payload): token | tool_start | tool_end | done | error."""
     client = make_client()
     messages = build_chat_messages(
-        message, history=history, context_blocks=context_blocks
+        message,
+        history=history,
+        context_blocks=context_blocks,
+        conversation_summary=conversation_summary,
     )
     metrics = TurnMetrics()
     model = settings.openai_model
@@ -383,7 +402,10 @@ def chat_stream(
                 continue
 
             reply = "".join(content_parts).strip() or EMPTY_REPLY
-            yield ("done", _done_payload(metrics, model=model, reply=reply, finish_reason="stop"))
+            yield (
+                "done",
+                _done_payload(metrics, model=model, reply=reply, finish_reason="stop"),
+            )
             return
 
         yield (
