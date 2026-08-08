@@ -41,7 +41,7 @@ class Profile(Base):
     target_role: Mapped[str | None] = mapped_column(String(255), nullable=True)
     country: Mapped[str | None] = mapped_column(String(2), nullable=True)
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # User-confirmed job search draft (title, filters). Not silent resume inference.
+    # Reserved for later search prefs UI. Search flow does not read this yet.
     job_search_prefs: Mapped[dict[str, Any] | None] = mapped_column(
         JSONB, nullable=True
     )

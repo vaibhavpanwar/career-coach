@@ -1,19 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from app.models.user_job import JobStatus
-
-DatePosted = Literal["all", "today", "3days", "week", "month"]
-EmploymentType = Literal["FULLTIME", "CONTRACTOR", "PARTTIME", "INTERN"]
-JobRequirement = Literal[
-    "under_3_years_experience",
-    "more_than_3_years_experience",
-    "no_experience",
-    "no_degree",
-]
 
 
 class JSearchJob(BaseModel):
@@ -79,75 +69,6 @@ class RankedJobItem(BaseModel):
     insufficient_description: bool = False
 
 
-class JobSearchPrefs(BaseModel):
-    """Editable search draft shown before calling JSearch."""
-
-    title: str = Field(min_length=2, max_length=120)
-    location: str | None = Field(default=None, max_length=120)
-    country: str = Field(default="in", min_length=2, max_length=2)
-    experience_years: int | None = Field(default=None, ge=0, le=50)
-    skills: list[str] = Field(
-        default_factory=list,
-        max_length=8,
-        description="Used for ranking / UI — not stuffed into the provider query by default.",
-    )
-    # Skills belong in ranking (resume/GitHub overlap), not the Google-style query.
-    include_skills_in_query: bool = False
-    include_experience_in_query: bool = False
-    # "week" is too tight for city+role; month is the product default.
-    date_posted: DatePosted = "month"
-    work_from_home: bool = False
-    employment_types: list[EmploymentType] = Field(default_factory=list)
-    job_requirements: list[JobRequirement] = Field(default_factory=list)
-    radius_km: int | None = Field(default=None, ge=1, le=200)
-    num_pages: int = Field(default=2, ge=1, le=5)
-    language: str | None = Field(default=None, max_length=8)
-
-    @field_validator("country")
-    @classmethod
-    def _lower_country(cls, v: str) -> str:
-        return v.lower()
-
-    @field_validator("skills")
-    @classmethod
-    def _clean_skills(cls, v: list[str]) -> list[str]:
-        out: list[str] = []
-        seen: set[str] = set()
-        for raw in v:
-            s = raw.strip()
-            if not s:
-                continue
-            key = s.lower()
-            if key in seen:
-                continue
-            seen.add(key)
-            out.append(s)
-            if len(out) >= 8:
-                break
-        return out
-
-
-class JobSearchPreviewResponse(BaseModel):
-    """Autofilled draft + the exact query/params we would send. No provider call."""
-
-    prefs: JobSearchPrefs
-    query: str
-    provider_params: dict[str, Any]
-    title_source: str
-    needs_confirmation: bool
-    warning: str | None = None
-    suggested_skills: list[str] = Field(default_factory=list)
-    confirmed: bool = False
-
-
-class JobSearchRequest(BaseModel):
-    """Confirm / edit prefs, optionally persist, then search."""
-
-    prefs: JobSearchPrefs
-    save_preferences: bool = True
-    force: bool = False
-
-
 class RankedJobsResponse(BaseModel):
     query: str
     country: str
@@ -155,11 +76,6 @@ class RankedJobsResponse(BaseModel):
     result_count: int
     provider_ms: int | None = None
     is_stale: bool = False
-    # True when we dropped location / widened date_posted after an empty first hit.
-    widened: bool = False
-    dropped: list[str] = Field(default_factory=list)
-    prefs: JobSearchPrefs | None = None
-    provider_params: dict[str, Any] = Field(default_factory=dict)
     jobs: list[RankedJobItem] = Field(default_factory=list)
 
 
