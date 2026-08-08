@@ -45,3 +45,7 @@ def enqueue_github_sync(*, job_id: int, user_id: int) -> None:
 
 def enqueue_proof_profile_rebuild(*, job_id: int, user_id: int) -> None:
     enqueue_job("proof_profile_rebuild", job_id, user_id)
+
+
+def enqueue_resume_analyze(*, job_id: int, user_id: int, force: bool = False) -> None:
+    enqueue_job("resume_analyze", job_id, user_id, force)

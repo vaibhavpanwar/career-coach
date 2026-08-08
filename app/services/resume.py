@@ -1,8 +1,11 @@
+from typing import Any
+
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.constants import AiFeatures
+from app.core.errors import AppError
 from app.helpers.ai import extract_structured
 from app.helpers.cloudinary_upload import upload_resume_pdf_bytes
 from app.helpers.pdf import extract_pdf_text_from_bytes
@@ -109,15 +112,37 @@ def update_resume(
     return _to_response(resume)
 
 
-def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence:
+def get_cached_intelligence(
+    user_id: int, db: Session
+) -> ResumeIntelligence | None:
+    resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
+    if not resume or not resume.intelligence:
+        return None
+    return ResumeIntelligence.model_validate(resume.intelligence)
+
+
+def require_resume_for_analyze(user_id: int, db: Session) -> Resume:
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
     if not resume or not resume.extracted_text:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            detail="Resume not created yet or is not valid",
+        raise AppError(
+            "Resume not created yet or has no extractable text.",
+            code="RESUME_NOT_READY",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
+    return resume
+
+
+def analyze_resume(user_id: int, force: bool, db: Session) -> dict[str, Any]:
+    """Run LLM extract and persist. Returns a small job result payload."""
+    resume = require_resume_for_analyze(user_id, db)
+
     if not force and resume.intelligence:
-        return ResumeIntelligence.model_validate(resume.intelligence)
+        intel = ResumeIntelligence.model_validate(resume.intelligence)
+        return {
+            "cached": True,
+            "skills": len(intel.skills or []),
+        }
+
     messages = [
         {"role": "system", "content": RESUME_EXTRACT.system},
         {
@@ -135,15 +160,21 @@ def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence
             prompt_version=RESUME_EXTRACT.version,
         )
         resume.intelligence = res.model_dump(mode="json")
-
         db.commit()
         db.refresh(resume)
-
-        return res
+        return {
+            "cached": False,
+            "skills": len(res.skills or []),
+        }
+    except AppError:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
-
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(f"Something went wrong while analyzing resume: {e}"),
-        )
+        raise AppError(
+            "Something went wrong while analyzing resume.",
+            code="RESUME_ANALYZE_FAILED",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            details={"reason": str(e)},
+            retryable=True,
+        ) from e
