@@ -76,9 +76,17 @@ def fetch_user_jobs(
 
 @router.get("")
 def list_user_jobs(
-    user=Depends(get_current_user), db: Session = Depends(get_db)
+    status: JobStatus | None = Query(
+        None,
+        description=(
+            "Filter by status. Default excludes recommended (pipeline only). "
+            "Use status=recommended for search feed discoveries."
+        ),
+    ),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> list[UserJobResponse]:
-    return list_user_jobs_service(user_id=user.id, db=db)
+    return list_user_jobs_service(user_id=user.id, db=db, status=status)
 
 
 @router.post("/{job_id}/evaluate")

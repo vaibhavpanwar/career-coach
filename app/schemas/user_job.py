@@ -86,10 +86,16 @@ class JobSearchPrefs(BaseModel):
     location: str | None = Field(default=None, max_length=120)
     country: str = Field(default="in", min_length=2, max_length=2)
     experience_years: int | None = Field(default=None, ge=0, le=50)
-    skills: list[str] = Field(default_factory=list, max_length=8)
-    include_skills_in_query: bool = True
+    skills: list[str] = Field(
+        default_factory=list,
+        max_length=8,
+        description="Used for ranking / UI — not stuffed into the provider query by default.",
+    )
+    # Skills belong in ranking (resume/GitHub overlap), not the Google-style query.
+    include_skills_in_query: bool = False
     include_experience_in_query: bool = False
-    date_posted: DatePosted = "week"
+    # "week" is too tight for city+role; month is the product default.
+    date_posted: DatePosted = "month"
     work_from_home: bool = False
     employment_types: list[EmploymentType] = Field(default_factory=list)
     job_requirements: list[JobRequirement] = Field(default_factory=list)
@@ -149,6 +155,9 @@ class RankedJobsResponse(BaseModel):
     result_count: int
     provider_ms: int | None = None
     is_stale: bool = False
+    # True when we dropped location / widened date_posted after an empty first hit.
+    widened: bool = False
+    dropped: list[str] = Field(default_factory=list)
     prefs: JobSearchPrefs | None = None
     provider_params: dict[str, Any] = Field(default_factory=dict)
     jobs: list[RankedJobItem] = Field(default_factory=list)

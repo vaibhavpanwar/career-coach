@@ -14,7 +14,7 @@ from app.models import JobSearch
 from app.models.career_memory import CareerMemory
 from app.models.profile import Profile
 from app.models.skill import Skill
-from app.models.user_job import JobStatus, UserJob
+from app.models.user_job import PIPELINE_STATUSES, JobStatus, UserJob
 from app.models.user_skill import UserSkill
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import (
@@ -33,6 +33,22 @@ PROVIDER_ERROR_CODES = frozenset({"JOB_PROVIDER_QUOTA", "JOB_PROVIDER_UNAVAILABL
 # Resume / LLM guesses — never treat as confirmed search intent.
 _INFERRED_TITLE_SOURCES = frozenset(
     {"current_role", "recommended_role", "skills_fallback", "none"}
+)
+
+# City labels that recall better as a metro area on JSearch / Google Jobs.
+_NCR_LOCATIONS = frozenset(
+    {
+        "noida",
+        "greater noida",
+        "gurgaon",
+        "gurugram",
+        "ghaziabad",
+        "faridabad",
+        "delhi",
+        "new delhi",
+        "delhi ncr",
+        "ncr",
+    }
 )
 
 
@@ -119,16 +135,89 @@ def _title_from_profile(
     return None, "none"
 
 
-def build_query_from_prefs(prefs: JobSearchPrefs) -> str:
+def _location_for_query(location: str | None, *, expand_metro: bool = True) -> str | None:
+    if not location or not location.strip():
+        return None
+    loc = location.strip()
+    if expand_metro and loc.lower() in _NCR_LOCATIONS:
+        return "Delhi NCR"
+    return loc
+
+
+def _normalize_prefs_for_product(prefs: JobSearchPrefs) -> JobSearchPrefs:
+    """Undo overly-tight prefs so recall stays broad; skills stay for ranking."""
+    updates: dict[str, Any] = {}
+    if prefs.include_skills_in_query:
+        updates["include_skills_in_query"] = False
+    if prefs.include_experience_in_query:
+        updates["include_experience_in_query"] = False
+    if prefs.date_posted == "week":
+        updates["date_posted"] = "month"
+    return prefs.model_copy(update=updates) if updates else prefs
+
+
+def build_query_from_prefs(
+    prefs: JobSearchPrefs,
+    *,
+    with_location: bool = True,
+    expand_metro: bool = True,
+    with_skills: bool | None = None,
+    with_experience: bool | None = None,
+) -> str:
+    """
+    Thin provider query: title (+ optional location).
+    Skills / experience are ranking signals unless explicitly opted in.
+    """
     parts = [prefs.title.strip()]
-    if prefs.include_skills_in_query and prefs.skills:
-        parts.extend(prefs.skills[:5])
-    if prefs.location and prefs.location.strip():
-        parts.append(f"in {prefs.location.strip()}")
-    if prefs.include_experience_in_query and prefs.experience_years is not None:
+    skills_on = (
+        prefs.include_skills_in_query if with_skills is None else with_skills
+    )
+    exp_on = (
+        prefs.include_experience_in_query
+        if with_experience is None
+        else with_experience
+    )
+    if skills_on and prefs.skills:
+        parts.extend(prefs.skills[:3])
+    if with_location:
+        loc = _location_for_query(prefs.location, expand_metro=expand_metro)
+        if loc:
+            parts.append(f"in {loc}")
+    if exp_on and prefs.experience_years is not None:
         y = prefs.experience_years
         parts.append(f"{max(0, y - 2)}-{y + 2} years")
     return " ".join(parts)
+
+
+def _recall_plan(prefs: JobSearchPrefs) -> list[dict[str, Any]]:
+    """
+    Broad-first recall attempts. Skills never go in the provider query here —
+    overlap ranking uses resume/GitHub skills after fetch.
+    """
+    plan: list[dict[str, Any]] = [
+        {
+            "with_location": bool(prefs.location and prefs.location.strip()),
+            "expand_metro": True,
+            "date_posted": prefs.date_posted,
+            "dropped": [],
+        }
+    ]
+    need_widen = bool(prefs.location and prefs.location.strip()) or prefs.date_posted != "all"
+    if need_widen:
+        dropped: list[str] = []
+        if prefs.location and prefs.location.strip():
+            dropped.append("location")
+        if prefs.date_posted != "all":
+            dropped.append("date_posted")
+        plan.append(
+            {
+                "with_location": False,
+                "expand_metro": True,
+                "date_posted": "all",
+                "dropped": dropped,
+            }
+        )
+    return plan
 
 
 def provider_params_from_prefs(prefs: JobSearchPrefs) -> dict[str, Any]:
@@ -166,7 +255,7 @@ def _build_initial_prefs(
 ) -> tuple[JobSearchPrefs, str, bool, str | None]:
     stored = _prefs_from_stored(profile.job_search_prefs if profile else None)
     if stored is not None and (profile.job_search_prefs or {}).get("confirmed"):
-        return stored, "saved_prefs", False, None
+        return _normalize_prefs_for_product(stored), "saved_prefs", False, None
 
     title, title_source = _title_from_profile(profile, memory)
     if not title:
@@ -196,9 +285,9 @@ def _build_initial_prefs(
         "country": country,
         "experience_years": profile.experience_years if profile else None,
         "skills": suggested_skills,
-        "include_skills_in_query": True,
+        "include_skills_in_query": False,
         "include_experience_in_query": False,
-        "date_posted": "week",
+        "date_posted": "month",
         "work_from_home": False,
         "employment_types": [],
         "job_requirements": [],
@@ -218,7 +307,7 @@ def _build_initial_prefs(
             "Confirm these search preferences so we stop guessing from your resume."
         )
 
-    prefs = JobSearchPrefs.model_validate(draft)
+    prefs = _normalize_prefs_for_product(JobSearchPrefs.model_validate(draft))
     source = title_source if stored is None else "draft_prefs"
     return prefs, source, needs, warning
 
@@ -286,6 +375,9 @@ def _response_from_search_row(
     except Exception:
         return None
     params = row.params or {}
+    dropped = params.get("dropped") or []
+    if not isinstance(dropped, list):
+        dropped = []
     return RankedJobsResponse(
         query=row.query,
         country=row.country,
@@ -293,6 +385,8 @@ def _response_from_search_row(
         result_count=row.result_count,
         provider_ms=row.provider_ms,
         is_stale=is_stale,
+        widened=bool(params.get("widened")),
+        dropped=[str(x) for x in dropped],
         prefs=prefs,
         provider_params={
             k: v
@@ -329,6 +423,7 @@ def _find_cached_search(
             JobSearch.query == query,
             JobSearch.country == country,
             JobSearch.results.is_not(None),
+            JobSearch.result_count > 0,
         )
         .order_by(JobSearch.created_at.desc())
     )
@@ -340,8 +435,11 @@ def _find_cached_search(
     want = provider_params_from_prefs(prefs)
     for row in rows:
         params = row.params or {}
+        # Match on the date actually used for that cached hit (may be widened).
+        cached_date = params.get("date_posted")
+        date_ok = cached_date == want.get("date_posted") or cached_date == "all"
         if (
-            params.get("date_posted") == want.get("date_posted")
+            date_ok
             and bool(params.get("work_from_home")) == bool(want.get("work_from_home"))
             and params.get("employment_types") == want.get("employment_types")
             and params.get("job_requirements") == want.get("job_requirements")
@@ -386,7 +484,7 @@ def _upsert_jsearch_job(
             apply_link=job.job_apply_link,
             employment_type=job.job_employment_type,
             is_remote=job.job_is_remote,
-            status=JobStatus.SAVED,
+            status=JobStatus.RECOMMENDED,
             source="jsearch",
             job_posted_at=posted_at,
             job_expires_at=expires_at,
@@ -422,12 +520,22 @@ def _upsert_jsearch_job(
     return existing
 
 
-def list_user_jobs(user_id: int, db: Session) -> list[UserJobResponse]:
-    jobs = db.scalars(
-        select(UserJob)
-        .where(UserJob.user_id == user_id)
-        .order_by(UserJob.updated_at.desc())
-    ).all()
+def list_user_jobs(
+    user_id: int,
+    db: Session,
+    *,
+    status: JobStatus | None = None,
+) -> list[UserJobResponse]:
+    """
+    Default: pipeline only (saved / applied / …), not search feed.
+    Pass status=recommended to list search discoveries.
+    """
+    stmt = select(UserJob).where(UserJob.user_id == user_id)
+    if status is not None:
+        stmt = stmt.where(UserJob.status == status)
+    else:
+        stmt = stmt.where(UserJob.status.in_(PIPELINE_STATUSES))
+    jobs = db.scalars(stmt.order_by(UserJob.updated_at.desc())).all()
     return [UserJobResponse.model_validate(job) for job in jobs]
 
 
@@ -473,22 +581,28 @@ def _run_provider_search(
     role_source: str,
     force: bool,
 ) -> RankedJobsResponse:
-    query = build_query_from_prefs(prefs)
+    prefs = _normalize_prefs_for_product(prefs)
     country = prefs.country.lower()
-    provider_params = provider_params_from_prefs(prefs)
-    params = {
-        **provider_params,
-        "role_source": role_source,
-        "include_skills_in_query": prefs.include_skills_in_query,
-        "include_experience_in_query": prefs.include_experience_in_query,
-        "skills": prefs.skills,
-        "title": prefs.title,
-        "location": prefs.location,
-    }
+    base_provider_params = provider_params_from_prefs(prefs)
+    plan = _recall_plan(prefs)
+
+    first = plan[0]
+    first_query = build_query_from_prefs(
+        prefs,
+        with_location=bool(first["with_location"]),
+        expand_metro=bool(first["expand_metro"]),
+        with_skills=False,
+        with_experience=False,
+    )
 
     if not force:
         cached = _find_cached_search(
-            user_id, query, country, db, prefs=prefs, max_age=SEARCH_CACHE_TTL
+            user_id,
+            first_query,
+            country,
+            db,
+            prefs=prefs,
+            max_age=SEARCH_CACHE_TTL,
         )
         cached_response = (
             _response_from_search_row(cached, is_stale=False, prefs=prefs)
@@ -498,69 +612,125 @@ def _run_provider_search(
         if cached_response is not None:
             return cached_response
 
-    try:
-        t0 = time.perf_counter()
-        result = search_jobs(
-            query=query,
-            num_pages=prefs.num_pages,
-            country=country,
-            language=prefs.language,
-            date_posted=prefs.date_posted,
-            work_from_home=True if prefs.work_from_home else None,
-            employment_types=list(prefs.employment_types) or None,
-            job_requirements=list(prefs.job_requirements) or None,
-            radius_km=prefs.radius_km,
+    total_provider_ms = 0
+    last_query = first_query
+    last_date = str(first["date_posted"])
+    last_dropped: list[str] = []
+    jobs_raw: list = []
+
+    for index, attempt in enumerate(plan):
+        query = build_query_from_prefs(
+            prefs,
+            with_location=bool(attempt["with_location"]),
+            expand_metro=bool(attempt["expand_metro"]),
+            with_skills=False,
+            with_experience=False,
         )
-        provider_ms = int((time.perf_counter() - t0) * 1000)
-    except AppError as exc:
-        if exc.code in PROVIDER_ERROR_CODES:
-            stale_row = _find_cached_search(
-                user_id, query, country, db, prefs=prefs, max_age=None
+        date_posted = str(attempt["date_posted"])
+        last_query = query
+        last_date = date_posted
+        last_dropped = list(attempt["dropped"])
+
+        try:
+            t0 = time.perf_counter()
+            result = search_jobs(
+                query=query,
+                num_pages=prefs.num_pages,
+                country=country,
+                language=prefs.language,
+                date_posted=date_posted,
+                work_from_home=True if prefs.work_from_home else None,
+                employment_types=list(prefs.employment_types) or None,
+                job_requirements=list(prefs.job_requirements) or None,
+                radius_km=prefs.radius_km,
             )
-            stale = (
-                _response_from_search_row(stale_row, is_stale=True, prefs=prefs)
-                if stale_row
-                else None
+            total_provider_ms += int((time.perf_counter() - t0) * 1000)
+        except AppError as exc:
+            if exc.code in PROVIDER_ERROR_CODES:
+                stale_row = _find_cached_search(
+                    user_id,
+                    first_query,
+                    country,
+                    db,
+                    prefs=prefs,
+                    max_age=None,
+                )
+                stale = (
+                    _response_from_search_row(stale_row, is_stale=True, prefs=prefs)
+                    if stale_row
+                    else None
+                )
+                if stale is not None:
+                    return stale
+            raise
+
+        jobs_raw = list(result.data.jobs or [])
+        if jobs_raw:
+            widened = index > 0
+            ranked = rank_jobs(jobs_raw, user_id, db)
+            items = _ranked_items(ranked)
+
+            for r in ranked:
+                _upsert_jsearch_job(
+                    user_id,
+                    r.job,
+                    db,
+                    overlap_score=r.overlap_score,
+                    required_skill_ids=r.matched_skill_ids,
+                )
+
+            provider_params = {**base_provider_params, "date_posted": date_posted}
+            params = {
+                **provider_params,
+                "role_source": role_source,
+                "include_skills_in_query": False,
+                "include_experience_in_query": False,
+                "skills": prefs.skills,
+                "title": prefs.title,
+                "location": prefs.location,
+                "widened": widened,
+                "dropped": last_dropped,
+            }
+            db.add(
+                JobSearch(
+                    user_id=user_id,
+                    query=query,
+                    country=country,
+                    params=params,
+                    result_count=len(items),
+                    provider_ms=total_provider_ms,
+                    results=_items_payload(items),
+                )
             )
-            if stale is not None:
-                return stale
-        raise
+            db.commit()
 
-    ranked = rank_jobs(result.data.jobs, user_id, db)
-    items = _ranked_items(ranked)
+            return RankedJobsResponse(
+                query=query,
+                country=country,
+                role_source=role_source,
+                result_count=len(items),
+                provider_ms=total_provider_ms,
+                is_stale=False,
+                widened=widened,
+                dropped=last_dropped,
+                prefs=prefs,
+                provider_params=provider_params,
+                jobs=items,
+            )
 
-    for r in ranked:
-        _upsert_jsearch_job(
-            user_id,
-            r.job,
-            db,
-            overlap_score=r.overlap_score,
-            required_skill_ids=r.matched_skill_ids,
-        )
-
-    db.add(
-        JobSearch(
-            user_id=user_id,
-            query=query,
-            country=country,
-            params=params,
-            result_count=len(items),
-            provider_ms=provider_ms,
-            results=_items_payload(items),
-        )
-    )
-    db.commit()
-
+    # All attempts empty — do not cache empties (they poison the feed).
     return RankedJobsResponse(
-        query=query,
+        query=last_query,
         country=country,
         role_source=role_source,
-        result_count=len(items),
-        provider_ms=provider_ms,
+        result_count=0,
+        provider_ms=total_provider_ms or None,
         is_stale=False,
+        widened=len(plan) > 1,
+        dropped=last_dropped,
         prefs=prefs,
-        provider_params=provider_params,
-        jobs=items,
+        provider_params={**base_provider_params, "date_posted": last_date},
+        jobs=[],
     )
 
 
@@ -575,7 +745,7 @@ def run_job_search(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    prefs = body.prefs
+    prefs = _normalize_prefs_for_product(body.prefs)
     if body.save_preferences:
         save_job_search_prefs(db, profile, prefs)
         role_source = "user_confirmed"

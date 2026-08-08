@@ -9,6 +9,7 @@ from app.models import Profile, Resume, UserJob
 from app.models.career_memory import CareerMemory
 from app.models.github_connection import GithubConnection
 from app.models.github_repo import GithubRepo
+from app.models.user_job import PIPELINE_STATUSES
 from app.prompts.prompts import JOB_MATCH
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.profile import ProfileResponse
@@ -66,7 +67,10 @@ def get_resume_intelligence(user_id: int, db: Session) -> dict:
 def list_user_jobs(user_id: int, db: Session) -> dict:
     jobs = db.scalars(
         select(UserJob)
-        .where(UserJob.user_id == user_id)
+        .where(
+            UserJob.user_id == user_id,
+            UserJob.status.in_(PIPELINE_STATUSES),
+        )
         .order_by(UserJob.updated_at.desc())
     ).all()
     return {
@@ -210,7 +214,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": ToolName.LIST_USER_JOBS,
-            "description": "List the user's saved/pipeline jobs with status and match scores if evaluated.",
+            "description": (
+                "List the user's pipeline jobs (saved/applied/…). "
+                "Excludes search recommendations until the user saves them."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {},
