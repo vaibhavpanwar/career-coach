@@ -44,16 +44,36 @@ def create_resume(user_id: int, file: UploadFile, db: Session):
             detail="Only PDF resumes are allowed",
         )
 
-    exists = db.scalar(select(Resume).where(Resume.user_id == user_id))
-    if exists:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            detail="Resume already exists for user, try updating",
-        )
     data = file.file.read()
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Resume file is empty",
+        )
+    # Soft guard — Cloudinary / parsers choke on huge blobs
+    max_bytes = 5 * 1024 * 1024
+    if len(data) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Resume must be 5 MB or smaller",
+        )
 
     extracted_text = extract_pdf_text_from_bytes(data)
     uploaded_file = upload_resume_pdf_bytes(data, filename)
+
+    existing = db.scalar(select(Resume).where(Resume.user_id == user_id))
+    if existing:
+        # Replace in place so onboarding can recover from a bad first upload
+        existing.original_filename = filename
+        existing.storage_path = uploaded_file["storage_path"]
+        existing.content_type = uploaded_file["content_type"]
+        existing.file_size = uploaded_file["file_size"]
+        existing.extracted_text = extracted_text or None
+        existing.intelligence = None
+        db.commit()
+        db.refresh(existing)
+        return _to_response(existing)
+
     resume = Resume(
         original_filename=filename,
         storage_path=uploaded_file["storage_path"],
