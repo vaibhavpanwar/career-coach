@@ -35,23 +35,6 @@ _INFERRED_TITLE_SOURCES = frozenset(
     {"current_role", "recommended_role", "skills_fallback", "none"}
 )
 
-# City labels that recall better as a metro area on JSearch / Google Jobs.
-_NCR_LOCATIONS = frozenset(
-    {
-        "noida",
-        "greater noida",
-        "gurgaon",
-        "gurugram",
-        "ghaziabad",
-        "faridabad",
-        "delhi",
-        "new delhi",
-        "delhi ncr",
-        "ncr",
-    }
-)
-
-
 def _parse_posted_at(value: str | None) -> datetime | None:
     if not value:
         return None
@@ -135,15 +118,6 @@ def _title_from_profile(
     return None, "none"
 
 
-def _location_for_query(location: str | None, *, expand_metro: bool = True) -> str | None:
-    if not location or not location.strip():
-        return None
-    loc = location.strip()
-    if expand_metro and loc.lower() in _NCR_LOCATIONS:
-        return "Delhi NCR"
-    return loc
-
-
 def _normalize_prefs_for_product(prefs: JobSearchPrefs) -> JobSearchPrefs:
     """Undo overly-tight prefs so recall stays broad; skills stay for ranking."""
     updates: dict[str, Any] = {}
@@ -160,12 +134,11 @@ def build_query_from_prefs(
     prefs: JobSearchPrefs,
     *,
     with_location: bool = True,
-    expand_metro: bool = True,
     with_skills: bool | None = None,
     with_experience: bool | None = None,
 ) -> str:
     """
-    Thin provider query: title (+ optional location).
+    Thin provider query: title (+ optional location as the user typed it).
     Skills / experience are ranking signals unless explicitly opted in.
     """
     parts = [prefs.title.strip()]
@@ -179,10 +152,8 @@ def build_query_from_prefs(
     )
     if skills_on and prefs.skills:
         parts.extend(prefs.skills[:3])
-    if with_location:
-        loc = _location_for_query(prefs.location, expand_metro=expand_metro)
-        if loc:
-            parts.append(f"in {loc}")
+    if with_location and prefs.location and prefs.location.strip():
+        parts.append(f"in {prefs.location.strip()}")
     if exp_on and prefs.experience_years is not None:
         y = prefs.experience_years
         parts.append(f"{max(0, y - 2)}-{y + 2} years")
@@ -197,7 +168,6 @@ def _recall_plan(prefs: JobSearchPrefs) -> list[dict[str, Any]]:
     plan: list[dict[str, Any]] = [
         {
             "with_location": bool(prefs.location and prefs.location.strip()),
-            "expand_metro": True,
             "date_posted": prefs.date_posted,
             "dropped": [],
         }
@@ -212,7 +182,6 @@ def _recall_plan(prefs: JobSearchPrefs) -> list[dict[str, Any]]:
         plan.append(
             {
                 "with_location": False,
-                "expand_metro": True,
                 "date_posted": "all",
                 "dropped": dropped,
             }
@@ -590,7 +559,6 @@ def _run_provider_search(
     first_query = build_query_from_prefs(
         prefs,
         with_location=bool(first["with_location"]),
-        expand_metro=bool(first["expand_metro"]),
         with_skills=False,
         with_experience=False,
     )
@@ -622,7 +590,6 @@ def _run_provider_search(
         query = build_query_from_prefs(
             prefs,
             with_location=bool(attempt["with_location"]),
-            expand_metro=bool(attempt["expand_metro"]),
             with_skills=False,
             with_experience=False,
         )
