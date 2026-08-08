@@ -1,3 +1,5 @@
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -11,6 +13,7 @@ class ProfileUpdateRequest(BaseModel):
     target_role: str | None = None
     country: str | None = None  # 2-letter, e.g. "IN"
     timezone: str | None = None
+    job_search_prefs: dict[str, Any] | None = None
 
 
 class ProfileRequest(BaseModel):
@@ -23,6 +26,7 @@ class ProfileRequest(BaseModel):
     target_role: str | None = None
     country: str | None = None
     timezone: str | None = None
+    job_search_prefs: dict[str, Any] | None = None
 
 
 class ProfileResponse(ProfileRequest):

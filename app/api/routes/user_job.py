@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+
 from app.api.deps import check_llm_budget
 from app.auth.deps import get_current_user
 from app.database.session import get_db
@@ -7,16 +8,12 @@ from app.models.user_job import JobStatus
 from app.schemas.user_job import (
     GapPlanResponse,
     GapReportResponse,
+    JobEvaluationResponse,
+    JobSearchPreviewResponse,
+    JobSearchRequest,
     RankedJobsResponse,
     ResumeBulletsResponse,
     UserJobResponse,
-    JobEvaluationResponse,
-)
-from app.services.user_job import (
-    fetch_user_jobs as fetch_user_jobs_service,
-    list_user_jobs as list_user_jobs_service,
-    get_user_job as get_user_job_service,
-    update_job_status as update_job_service,
 )
 from app.services.gap_report import (
     evaluate_saved_job as evaluate_saved_job_service,
@@ -24,16 +21,42 @@ from app.services.gap_report import (
     generate_gap_plan_for_job,
     get_gap_report,
 )
-
+from app.services.user_job import (
+    fetch_user_jobs as fetch_user_jobs_service,
+    get_user_job as get_user_job_service,
+    list_user_jobs as list_user_jobs_service,
+    preview_job_search as preview_job_search_service,
+    run_job_search as run_job_search_service,
+    update_job_status as update_job_service,
+)
 
 router = APIRouter(prefix="/user-jobs", tags=["user-jobs"])
 
 
-@router.get("/search")
+@router.get("/search/preview", response_model=JobSearchPreviewResponse)
+def preview_job_search(
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> JobSearchPreviewResponse:
+    """Autofill search draft. No JSearch call — user should edit then POST /search."""
+    return preview_job_search_service(user_id=user.id, db=db)
+
+
+@router.post("/search", response_model=RankedJobsResponse)
+def run_job_search(
+    body: JobSearchRequest,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RankedJobsResponse:
+    """Confirm prefs (saved by default), then hit JSearch + rank."""
+    return run_job_search_service(user_id=user.id, db=db, body=body)
+
+
+@router.get("/search", response_model=RankedJobsResponse)
 def fetch_user_jobs(
     q: str | None = Query(
         None,
-        description="Optional full search query override. If omitted, built from profile.",
+        description="One-off query override. Does not save prefs.",
         min_length=2,
         max_length=200,
     ),
@@ -44,6 +67,10 @@ def fetch_user_jobs(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RankedJobsResponse:
+    """
+    Legacy/convenience search.
+    Without ?q=, requires confirmed job_search_prefs (409 otherwise).
+    """
     return fetch_user_jobs_service(user_id=user.id, db=db, q=q, force=force)
 
 

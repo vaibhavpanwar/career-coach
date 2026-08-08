@@ -1,5 +1,6 @@
 import logging
 import time
+from typing import Any
 
 import httpx
 
@@ -11,6 +12,17 @@ logger = logging.getLogger(__name__)
 
 API_BASE = "https://jsearch.p.rapidapi.com"
 API_HOST = "jsearch.p.rapidapi.com"
+
+DATE_POSTED_VALUES = frozenset({"all", "today", "3days", "week", "month"})
+EMPLOYMENT_TYPES = frozenset({"FULLTIME", "CONTRACTOR", "PARTTIME", "INTERN"})
+JOB_REQUIREMENTS = frozenset(
+    {
+        "under_3_years_experience",
+        "more_than_3_years_experience",
+        "no_experience",
+        "no_degree",
+    }
+)
 
 
 def _headers() -> dict[str, str]:
@@ -26,18 +38,51 @@ def search_jobs(
     *,
     cursor: str | None = None,
     num_pages: int = 1,
+    page: int = 1,
     country: str = "in",
-    date_posted: str = "all",
+    language: str | None = None,
+    date_posted: str = "week",
+    work_from_home: bool | None = None,
+    employment_types: list[str] | None = None,
+    job_requirements: list[str] | None = None,
+    radius_km: int | None = None,
 ) -> JSearchJobResponse:
-    """GET /search-v2 — retry once on timeout/5xx; typed AppErrors on failure."""
-    params: dict[str, str | int] = {
+    """
+    GET /search-v2 with the filters JSearch documents.
+
+    Useful knobs for the product:
+      - date_posted: freshness (default week — not stale "all")
+      - work_from_home: remote-only
+      - employment_types: FULLTIME, CONTRACTOR, PARTTIME, INTERN
+      - job_requirements: experience / degree bands Google for Jobs exposes
+      - country / language / radius_km
+    """
+    if date_posted not in DATE_POSTED_VALUES:
+        date_posted = "week"
+
+    params: dict[str, Any] = {
         "query": query,
-        "num_pages": num_pages,
-        "country": country,
+        "num_pages": max(1, min(num_pages, 10)),
+        "page": max(1, min(page, 50)),
+        "country": country.lower(),
         "date_posted": date_posted,
     }
     if cursor:
         params["cursor"] = cursor
+    if language:
+        params["language"] = language
+    if work_from_home is True:
+        params["work_from_home"] = "true"
+    if employment_types:
+        cleaned = [t.upper() for t in employment_types if t.upper() in EMPLOYMENT_TYPES]
+        if cleaned:
+            params["employment_types"] = ",".join(cleaned)
+    if job_requirements:
+        cleaned_req = [r for r in job_requirements if r in JOB_REQUIREMENTS]
+        if cleaned_req:
+            params["job_requirements"] = ",".join(cleaned_req)
+    if radius_km is not None and radius_km > 0:
+        params["radius"] = str(radius_km)
 
     last_network_error: Exception | None = None
 
