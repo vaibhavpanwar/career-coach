@@ -1,0 +1,15 @@
+{"id": "mt_01", "question": "What are my strongest skills according to my career memory?", "expected_tools": ["get_career_memory"], "ambiguous": false, "notes": "memory lookup"}
+{"id": "mt_02", "question": "Show my profile basics — headline and location.", "expected_tools": ["get_profile"], "ambiguous": false, "notes": "profile"}
+{"id": "mt_03", "question": "Summarize what my resume intelligence says about my experience.", "expected_tools": ["get_resume_intelligence"], "ambiguous": false, "notes": "resume intel"}
+{"id": "mt_04", "question": "List the jobs I've saved in my pipeline.", "expected_tools": ["list_user_jobs"], "ambiguous": false, "notes": "job list"}
+{"id": "mt_05", "question": "Open the details for my saved job id 42.", "expected_tools": ["get_user_job"], "ambiguous": false, "notes": "single job"}
+{"id": "mt_06", "question": "Is my GitHub connected? What's the linked username?", "expected_tools": ["get_github_connection"], "ambiguous": false, "notes": "gh connection"}
+{"id": "mt_07", "question": "Which GitHub repos do you know about for me?", "expected_tools": ["list_github_repos"], "ambiguous": false, "notes": "repo list"}
+{"id": "mt_08", "question": "Read the README for my repo career-coach and summarize it.", "expected_tools": ["get_github_readme"], "ambiguous": false, "notes": "readme"}
+{"id": "mt_09", "question": "Based on my career memory and saved jobs, which roles look closest?", "expected_tools": ["get_career_memory", "list_user_jobs"], "ambiguous": false, "notes": "multi-tool"}
+{"id": "mt_10", "question": "Compare my resume intelligence with my career memory — any gaps?", "expected_tools": ["get_resume_intelligence", "get_career_memory"], "ambiguous": false, "notes": "multi-tool"}
+{"id": "mt_11", "question": "Using my GitHub repos and career memory, what proof do I have for backend skills?", "expected_tools": ["list_github_repos", "get_career_memory"], "ambiguous": false, "notes": "repos + memory"}
+{"id": "mt_12", "question": "How should I prepare for a generic behavioral interview?", "expected_tools": [], "ambiguous": false, "notes": "no tool needed — general advice"}
+{"id": "mt_13", "question": "Tell me something motivating.", "expected_tools": [], "ambiguous": true, "notes": "no data tool; soft/ambiguous"}
+{"id": "mt_14", "question": "What's going on with my stuff?", "expected_tools": [], "ambiguous": true, "notes": "too vague; mark ambiguous"}
+{"id": "mt_15", "question": "For saved job 42, remind me of the posting and how it fits my career memory.", "expected_tools": ["get_user_job", "get_career_memory"], "ambiguous": false, "notes": "job + memory"}

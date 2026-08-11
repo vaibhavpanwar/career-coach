@@ -1,6 +1,7 @@
 # Revised Plan
 
-> Three weeks, seven phases, on top of the existing POC. Product intent lives
+> Three weeks through Phase 7 on top of the existing POC, then **Phase 8 —
+> deployment** as a focused self-managed hosting track. Product intent lives
 > in `revised_product.md`. This document is the build order.
 
 ---
@@ -746,6 +747,225 @@ can understand the project in ninety seconds.
 
 ---
 
+# Phase 8 — Deployment (self-managed)
+
+**After Phase 7 (or in parallel once the app is demoable).** Goal: ship a
+real public URL with professional ops habits — not Railway/Vercel plug-and-play.
+
+**Target stack (budget ~₹1000/mo):**
+
+| Piece | Choice |
+|---|---|
+| Host | Hetzner CX22 (or similar VPS) |
+| Runtime | Docker Compose: `api`, `worker`, `postgres`, `redis`, `caddy` |
+| CI/CD | GitHub Actions → build/push images (GHCR) → SSH deploy |
+| DNS / edge | Cloudflare (free) |
+| LLM | Groq paid, OpenAI-compatible base URL (swap from local Ollama) |
+| Frontend | Same VPS via Caddy static, or separate FE deploy later |
+
+**Out of scope for this phase:** Kubernetes, ECS/EKS, managed RDS/ElastiCache,
+multi-region. Same Compose later lifts to AWS EC2 if you want the brand name.
+
+**Learning outcome:** You can explain SSH hardening, reverse proxy + TLS,
+secrets, migrations on deploy, zero-ish downtime restart, and a green CI
+pipeline in an interview.
+
+---
+
+## Day-by-day plan
+
+### Day 1 — Mental model + inventory
+
+**Do**
+
+- List every runtime process today: FastAPI, ARQ worker, Postgres, Redis
+- List every secret/env the app needs (do **not** commit values): JWT,
+  DB URL, Redis, Groq/OpenAI, GitHub OAuth, Cloudinary, JSearch, encryption
+- Decide hostname (e.g. `api.yourdomain.com` / `app.yourdomain.com`)
+- Create a Hetzner account; pick region; note CX22 specs
+
+**Done when**
+
+You have a one-page checklist of services + env keys + intended URLs.
+
+---
+
+### Day 2 — VPS bootstrap (no app yet)
+
+**Do**
+
+- Create CX22, Ubuntu LTS, SSH key only (disable password login)
+- Create non-root sudo user; harden SSH
+- Enable UFW: allow `22`, `80`, `443` only
+- Install Docker Engine + Compose plugin
+- Optional: `fail2ban`
+
+**Done when**
+
+You can `ssh` as non-root and `docker run hello-world` succeeds.
+
+---
+
+### Day 3 — Dockerize the backend locally
+
+**Do**
+
+- Add `Dockerfile` for the API (and reuse for worker with different CMD)
+- Add `docker-compose.yml` for local parity: `api`, `worker`, `db`, `redis`
+- Wire `DATABASE_URL` / `REDIS_URL` to compose services
+- Confirm: migrate → API health → enqueue a background job → worker runs
+
+**Done when**
+
+`docker compose up` on your laptop runs the full backend stack without
+local Homebrew Postgres/Redis.
+
+---
+
+### Day 4 — Production compose + Caddy
+
+**Do**
+
+- Add `docker-compose.prod.yml` (or override): restart policies, no published
+  DB/Redis ports to the public internet
+- Add Caddy (or Nginx) as reverse proxy → `api:8000`
+- Document required prod env: `APP_ENV=production`, `DEBUG=false`, strong
+  `JWT_SECRET_KEY`, real `ALLOWED_ORIGINS`, Groq base URL + model
+- Alembic: document `upgrade head` as a deploy step (one-shot migrate
+  container or entrypoint flag)
+
+**Done when**
+
+Compose file is ready to copy to the VPS; DB/Redis are internal-only.
+
+---
+
+### Day 5 — First manual deploy on Hetzner
+
+**Do**
+
+- Clone/pull repo on the VPS (or copy compose + use prebuilt images)
+- Create `/etc/.../career-coach.env` on the server (never in git)
+- `docker compose ... up -d`
+- Run migrations
+- Hit health endpoint via server IP / temporary host
+- Smoke: register/login, one mentor message, one ARQ job
+
+**Done when**
+
+API answers on the VPS; worker consumes Redis jobs; data persists across
+`compose restart`.
+
+---
+
+### Day 6 — Domain, TLS, Cloudflare
+
+**Do**
+
+- Point domain DNS (Cloudflare) A/AAAA → VPS
+- Caddy automatic HTTPS (or Cloudflare Flexible/Full — prefer Full with
+  origin certs)
+- Update GitHub OAuth callback + `FRONTEND_ORIGIN` / `ALLOWED_ORIGINS`
+- Update Cloudinary / any webhook URLs if needed
+
+**Done when**
+
+`https://api...` and FE origin work end-to-end with OAuth callback success.
+
+---
+
+### Day 7 — GitHub Actions CI (test only)
+
+**Do**
+
+- Workflow on PR/push: `ruff`, `pytest`, compose Postgres for migrations
+- Cache deps; fail on format/lint
+- No deploy yet — CI must be trustworthy first
+
+**Done when**
+
+A bad PR fails CI; a clean `main` is green.
+
+---
+
+### Day 8 — GHCR images + CD deploy
+
+**Do**
+
+- On `main`: build/push `api` (and worker) images to GHCR
+- Deploy job: SSH to VPS → `docker compose pull` → `up -d` → migrate
+- Use GitHub Environments + secrets: `SSH_KEY`, `HOST`, deploy env file
+  path (or sealed secrets)
+- Tag releases optionally (`v0.1.0`)
+
+**Done when**
+
+Merge to `main` updates production without hand-SSH for code changes.
+
+---
+
+### Day 9 — Observability + failure drills
+
+**Do**
+
+- Log strategy: `docker compose logs -f api worker`
+- Disk/backup: Postgres volume backup script (cron dump to object storage
+  or off-box later)
+- Drill: kill worker mid-job; confirm task status / retry behaviour
+- Drill: bad deploy rollback (`compose` previous image tag)
+- Confirm `llm_daily_budget_usd` and rate limits behave in prod
+
+**Done when**
+
+You can diagnose a 5xx from logs and roll back in under 15 minutes.
+
+---
+
+### Day 10 — Hardening pass + resume write-up
+
+**Do**
+
+- Rotate any keys that ever leaked in chat/logs
+- Confirm debug off, default JWT rejected in production config
+- README: live demo URL, architecture blurb, deploy overview
+- Optional stretch: same Compose on a small AWS EC2 for the “AWS” line
+  (not required for Phase 8 done)
+
+**Done when**
+
+Public demo is stable; README links it; you can narrate the deploy path
+in an interview without hand-waving.
+
+---
+
+## Error cases (deploy)
+
+| Case | Behaviour |
+|---|---|
+| VPS reboot | Compose `restart: unless-stopped` brings stack back |
+| Migrate fails mid-deploy | Deploy job fails; keep previous containers running |
+| Redis down | Health degraded; enqueue returns typed `QUEUE_UNAVAILABLE` |
+| Disk full (Docker logs) | Log rotation / size limits; alert via simple disk check |
+| Secrets in git | Reject in review; rotate immediately |
+| OAuth callback mismatch | Fix `ALLOWED_ORIGINS` + GitHub app URLs before debugging app code |
+
+## Done when
+
+- Public HTTPS URL serves API (and FE if co-hosted)
+- `main` → CI → image → VPS is automatic
+- Postgres data survives restarts; worker processes ARQ jobs
+- Groq (or chosen paid LLM) works in prod with budget caps
+- README has the live link and a short deploy section
+
+## Cost guardrails
+
+- Prefer one CX22 over managed DB/cache add-ons until traffic justifies them
+- Pin one Groq model; avoid free OpenRouter routes for demos
+- Watch Hetzner traffic + Docker image churn on GHCR
+- Set billing alerts if you later mirror on AWS
+
+---
+
 # Sequencing
 
 ```mermaid
@@ -758,6 +978,7 @@ flowchart TD
     P4 --> P6["Phase 6: Background jobs"]
     P5 --> P6
     P6 --> P7["Phase 7: Evals + CI + README"]
+    P7 --> P8["Phase 8: Deploy Hetzner + Compose + GHA"]
     P2 -.-> PX["Phase X: Deferred polish"]
     P3 -.-> PX
 ```
@@ -770,6 +991,10 @@ Phase X is optional polish (Proof Profile: resume hash/onboarding, README LLM,
 rate-limit sync, unresolved aliases; Jobs: seen vs saved pipeline). It can run
 anytime after Phase 2/3 without blocking the critical path.
 
+Phase 8 is the hosting track: Hetzner VPS, Docker Compose, Cloudflare, Groq,
+and GitHub Actions CI/CD. It assumes a demoable app (Phases 2–6 largely in
+place) and can start once local `compose` parity exists.
+
 ## Weekly checkpoints
 
 | End of | Should be true |
@@ -777,6 +1002,7 @@ anytime after Phase 2/3 without blocking the critical path.
 | Week 1 | A user uploads a resume, connects GitHub, and sees a Proof Profile with traceable evidence |
 | Week 2 | That user gets ranked jobs and a Gap Report with copyable bullets |
 | Week 3 | Chat streams, sync runs in the background, CI is green, README is live |
+| Phase 8 (~10 days) | Public HTTPS demo on Hetzner; `main` deploys via Actions; worker + DB healthy |
 
 ## If time runs out
 
