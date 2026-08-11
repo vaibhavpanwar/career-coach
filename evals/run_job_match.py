@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -23,10 +22,14 @@ from app.helpers.job_artifacts import MIN_DESCRIPTION_CHARS
 from app.helpers.job_match import evaluate_job_match
 from app.prompts.prompts import JOB_MATCH
 from app.schemas.career_memory import CareerMemoryResponse
+from evals._common import (
+    provider_from_base_url,
+    report_provider_lines,
+    write_results,
+)
 
 ROOT = Path(__file__).resolve().parent
 GOLDENS_PATH = ROOT / "goldens" / "job_match.jsonl"
-RESULTS_DIR = ROOT / "results"
 
 # No real user for eval ledger rows (llm_calls.user_id is nullable).
 EVAL_USER_ID = None
@@ -60,10 +63,6 @@ def _load_goldens(path: Path) -> list[dict]:
 
 def _is_thin_description(description: str | None) -> bool:
     return len((description or "").strip()) < MIN_DESCRIPTION_CHARS
-
-
-def _safe_model_slug(model: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9._-]+", "_", model).strip("_") or "model"
 
 
 def _run_one(case: dict) -> RowResult:
@@ -152,7 +151,13 @@ def _run_one(case: dict) -> RowResult:
     )
 
 
-def _markdown_report(rows: list[RowResult], *, model: str, prompt_version: str) -> str:
+def _markdown_report(
+    rows: list[RowResult],
+    *,
+    model: str,
+    base_url: str,
+    prompt_version: str,
+) -> str:
     scored = [r for r in rows if r.abs_error is not None]
     mae = (sum(r.abs_error for r in scored) / len(scored)) if scored else None
 
@@ -164,7 +169,7 @@ def _markdown_report(rows: list[RowResult], *, model: str, prompt_version: str) 
         "# Job match eval",
         "",
         f"- date: `{date.today().isoformat()}`",
-        f"- model: `{model}`",
+        *report_provider_lines(model=model, base_url=base_url),
         f"- prompt_version: `{prompt_version}`",
         f"- goldens: `{GOLDENS_PATH.relative_to(ROOT.parent)}`",
         f"- cases_run: `{len(rows)}`",
@@ -230,23 +235,32 @@ def main() -> None:
         raise SystemExit("No cases selected")
 
     model = settings.openai_model
+    base_url = settings.openai_base_url
     prompt_version = JOB_MATCH.version
+    platform = provider_from_base_url(base_url)
 
-    print(f"model={model} prompt_version={prompt_version} cases={len(cases)}")
+    print(
+        f"platform={platform} model={model} prompt_version={prompt_version} "
+        f"cases={len(cases)}"
+    )
     results: list[RowResult] = []
     for case in cases:
         print(f"  running {case['id']} ...", flush=True)
         results.append(_run_one(case))
 
-    report = _markdown_report(results, model=model, prompt_version=prompt_version)
-    print()
-    print(report)
-
-    if not args.no_write:
-        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-        out = RESULTS_DIR / f"{_safe_model_slug(model)}-{date.today().isoformat()}.md"
-        out.write_text(report, encoding="utf-8")
-        print(f"wrote {out}")
+    report = _markdown_report(
+        results,
+        model=model,
+        base_url=base_url,
+        prompt_version=prompt_version,
+    )
+    write_results(
+        "job_match",
+        model,
+        report,
+        no_write=args.no_write,
+        platform=platform,
+    )
 
 
 if __name__ == "__main__":

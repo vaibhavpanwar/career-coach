@@ -23,6 +23,8 @@ from evals._common import (
     add_common_args,
     load_jsonl,
     norm_skill,
+    provider_from_base_url,
+    report_provider_lines,
     select_cases,
     write_results,
 )
@@ -105,7 +107,7 @@ def _run_one(case: dict) -> RowResult:
     )
 
 
-def _report(rows: list[RowResult], *, model: str) -> str:
+def _report(rows: list[RowResult], *, model: str, base_url: str) -> str:
     ok = [r for r in rows if r.error is None]
     tp = sum(r.tp for r in ok)
     fp = sum(r.fp for r in ok)
@@ -123,7 +125,7 @@ def _report(rows: list[RowResult], *, model: str) -> str:
         "# Resume skills eval",
         "",
         f"- date: `{date.today().isoformat()}`",
-        f"- model: `{model}`",
+        *report_provider_lines(model=model, base_url=base_url),
         f"- prompt_version: `{RESUME_EXTRACT.version}`",
         f"- goldens: `evals/goldens/resume_skills.jsonl`",
         f"- cases_run: `{len(rows)}`",
@@ -168,15 +170,26 @@ def main() -> None:
 
     cases = select_cases(load_jsonl(args.goldens), ids=args.ids, limit=args.limit)
     model = settings.openai_model
-    print(f"model={model} prompt_version={RESUME_EXTRACT.version} cases={len(cases)}")
+    base_url = settings.openai_base_url
+    platform = provider_from_base_url(base_url)
+    print(
+        f"platform={platform} model={model} "
+        f"prompt_version={RESUME_EXTRACT.version} cases={len(cases)}"
+    )
 
     results: list[RowResult] = []
     for case in cases:
         print(f"  running {case['id']} ...", flush=True)
         results.append(_run_one(case))
 
-    report = _report(results, model=model)
-    write_results("resume_skills", model, report, no_write=args.no_write)
+    report = _report(results, model=model, base_url=base_url)
+    write_results(
+        "resume_skills",
+        model,
+        report,
+        no_write=args.no_write,
+        platform=platform,
+    )
 
 
 if __name__ == "__main__":

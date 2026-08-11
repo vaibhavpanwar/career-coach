@@ -13,7 +13,9 @@ Hand-labelled goldens for measuring LLM quality on this product (not public lead
 
 ## Result path
 
-`evals/results/{suite}-{model}-YYYY-MM-DD.md`
+`evals/results/{suite}-{platform}-{model}-YYYY-MM-DD.md`
+
+Report header also pins `platform` + `base_url` (e.g. `openrouter`, `groq`, `google_ai_studio`, `ollama_local`).
 
 ## How to run
 
@@ -47,4 +49,5 @@ PYTHONPATH=. uv run python evals/run_job_match.py --no-write
 - Skill alias expectations assume seeded aliases from `data/skills_seed.yaml`.
 - Mentor suite scores non-ambiguous cases for micro-F1; ambiguous rows are listed but excluded from the headline F1.
 - Prompt / model bumps require re-running affected suites.
-- Bake-off later: same commands after switching provider in `.env.local` (Groq / OpenRouter / Gemini).
+- Bake-off: same commands after switching provider in `.env.local` (Groq / OpenRouter / Gemini).
+- Latest decision write-up: [`results/bakeoff_comparison-2026-08-11.md`](results/bakeoff_comparison-2026-08-11.md) — **prod pin: Groq `llama-3.3-70b-versatile`**.

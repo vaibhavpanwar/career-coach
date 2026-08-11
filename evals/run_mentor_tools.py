@@ -22,7 +22,15 @@ from app.helpers.mentor_chat import build_chat_messages, make_client
 from app.helpers.mentor_tools import TOOL_DEFINITIONS
 from app.prompts.prompts import MENTOR_CHAT
 from app.services.llm_ledger import record_llm_call
-from evals._common import ROOT, add_common_args, load_jsonl, select_cases, write_results
+from evals._common import (
+    ROOT,
+    add_common_args,
+    load_jsonl,
+    provider_from_base_url,
+    report_provider_lines,
+    select_cases,
+    write_results,
+)
 
 GOLDENS_PATH = ROOT / "goldens" / "mentor_tools.jsonl"
 
@@ -45,12 +53,14 @@ class RowResult:
 
 
 def _prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
-    precision = tp / (tp + fp) if (tp + fp) else (1.0 if fn == 0 else 0.0)
-    recall = tp / (tp + fn) if (tp + fn) else (1.0 if fp == 0 else 0.0)
+    if tp + fp + fn == 0:
+        return 1.0, 1.0, 1.0
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else 0.0
     f1 = (
         (2 * precision * recall / (precision + recall))
         if (precision + recall)
-        else 1.0
+        else 0.0
     )
     return precision, recall, f1
 
@@ -138,7 +148,7 @@ def _run_one(case: dict) -> RowResult:
     )
 
 
-def _report(rows: list[RowResult], *, model: str) -> str:
+def _report(rows: list[RowResult], *, model: str, base_url: str) -> str:
     scored = [r for r in rows if r.error is None and not r.ambiguous]
     tp = sum(r.tp for r in scored)
     fp = sum(r.fp for r in scored)
@@ -151,7 +161,7 @@ def _report(rows: list[RowResult], *, model: str) -> str:
         "# Mentor tools eval",
         "",
         f"- date: `{date.today().isoformat()}`",
-        f"- model: `{model}`",
+        *report_provider_lines(model=model, base_url=base_url),
         f"- prompt_version: `{MENTOR_CHAT.version}`",
         f"- goldens: `evals/goldens/mentor_tools.jsonl`",
         f"- cases_run: `{len(rows)}`",
@@ -200,15 +210,26 @@ def main() -> None:
 
     cases = select_cases(load_jsonl(args.goldens), ids=args.ids, limit=args.limit)
     model = settings.openai_model
-    print(f"model={model} prompt_version={MENTOR_CHAT.version} cases={len(cases)}")
+    base_url = settings.openai_base_url
+    platform = provider_from_base_url(base_url)
+    print(
+        f"platform={platform} model={model} "
+        f"prompt_version={MENTOR_CHAT.version} cases={len(cases)}"
+    )
 
     results: list[RowResult] = []
     for case in cases:
         print(f"  running {case['id']} ...", flush=True)
         results.append(_run_one(case))
 
-    report = _report(results, model=model)
-    write_results("mentor_tools", model, report, no_write=args.no_write)
+    report = _report(results, model=model, base_url=base_url)
+    write_results(
+        "mentor_tools",
+        model,
+        report,
+        no_write=args.no_write,
+        platform=platform,
+    )
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
@@ -27,6 +28,31 @@ def load_jsonl(path: Path) -> list[dict]:
 
 def safe_model_slug(model: str) -> str:
     return re.sub(r"[^a-zA-Z0-9._-]+", "_", model).strip("_") or "model"
+
+
+def provider_from_base_url(base_url: str) -> str:
+    """Map OpenAI-compatible base URL → short platform label for reports."""
+    host = (urlparse(base_url).hostname or "").lower()
+    if "openrouter.ai" in host:
+        return "openrouter"
+    if "api.groq.com" in host:
+        return "groq"
+    if "generativelanguage.googleapis.com" in host:
+        return "google_ai_studio"
+    if host in {"localhost", "127.0.0.1"} or host.endswith(".local"):
+        return "ollama_local"
+    if host:
+        return host.replace(".", "_")
+    return "unknown"
+
+
+def report_provider_lines(*, model: str, base_url: str) -> list[str]:
+    platform = provider_from_base_url(base_url)
+    return [
+        f"- platform: `{platform}`",
+        f"- base_url: `{base_url}`",
+        f"- model: `{model}`",
+    ]
 
 
 def add_common_args(parser: argparse.ArgumentParser, *, default_goldens: Path) -> None:
@@ -60,13 +86,25 @@ def select_cases(cases: list[dict], *, ids: str | None, limit: int | None) -> li
     return selected
 
 
-def write_results(suite: str, model: str, report: str, *, no_write: bool) -> Path | None:
+def write_results(
+    suite: str,
+    model: str,
+    report: str,
+    *,
+    no_write: bool,
+    platform: str | None = None,
+) -> Path | None:
     print()
     print(report)
     if no_write:
         return None
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    out = RESULTS_DIR / f"{suite}-{safe_model_slug(model)}-{date.today().isoformat()}.md"
+    parts = [suite]
+    if platform:
+        parts.append(safe_model_slug(platform))
+    parts.append(safe_model_slug(model))
+    parts.append(date.today().isoformat())
+    out = RESULTS_DIR / ("-".join(parts) + ".md")
     out.write_text(report, encoding="utf-8")
     print(f"wrote {out}")
     return out
