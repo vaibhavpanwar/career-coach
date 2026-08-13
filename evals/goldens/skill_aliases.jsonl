@@ -1,0 +1,30 @@
+{"id": "sa_01", "raw": "js", "expected_slug": "javascript", "expected_canonical": "JavaScript", "notes": "nickname"}
+{"id": "sa_02", "raw": "JS", "expected_slug": "javascript", "expected_canonical": "JavaScript", "notes": "casing"}
+{"id": "sa_03", "raw": "JavaScript", "expected_slug": "javascript", "expected_canonical": "JavaScript", "notes": "identity"}
+{"id": "sa_04", "raw": "ts", "expected_slug": "typescript", "expected_canonical": "TypeScript", "notes": "nickname"}
+{"id": "sa_05", "raw": "TypeScript", "expected_slug": "typescript", "expected_canonical": "TypeScript", "notes": "identity"}
+{"id": "sa_06", "raw": "py", "expected_slug": "python", "expected_canonical": "Python", "notes": "nickname"}
+{"id": "sa_07", "raw": "PYTHON", "expected_slug": "python", "expected_canonical": "Python", "notes": "casing"}
+{"id": "sa_08", "raw": "golang", "expected_slug": "go", "expected_canonical": "Go", "notes": "synonym"}
+{"id": "sa_09", "raw": "Go", "expected_slug": "go", "expected_canonical": "Go", "notes": "identity"}
+{"id": "sa_10", "raw": "c++", "expected_slug": "cpp", "expected_canonical": "C++", "notes": "symbol name"}
+{"id": "sa_11", "raw": "cpp", "expected_slug": "cpp", "expected_canonical": "C++", "notes": "alias"}
+{"id": "sa_12", "raw": "c#", "expected_slug": "csharp", "expected_canonical": "C#", "notes": "symbol"}
+{"id": "sa_13", "raw": "csharp", "expected_slug": "csharp", "expected_canonical": "C#", "notes": "alias"}
+{"id": "sa_14", "raw": "c-sharp", "expected_slug": "csharp", "expected_canonical": "C#", "notes": "hyphenated"}
+{"id": "sa_15", "raw": "k8s", "expected_slug": "kubernetes", "expected_canonical": "Kubernetes", "notes": "nickname"}
+{"id": "sa_16", "raw": "Kubernetes", "expected_slug": "kubernetes", "expected_canonical": "Kubernetes", "notes": "identity"}
+{"id": "sa_17", "raw": "postgres", "expected_slug": "postgresql", "expected_canonical": "PostgreSQL", "notes": "synonym"}
+{"id": "sa_18", "raw": "PostgreSQL", "expected_slug": "postgresql", "expected_canonical": "PostgreSQL", "notes": "identity"}
+{"id": "sa_19", "raw": "psql", "expected_slug": "postgresql", "expected_canonical": "PostgreSQL", "notes": "cli nickname if seeded"}
+{"id": "sa_20", "raw": "react.js", "expected_slug": "react", "expected_canonical": "React", "notes": "dotted form if seeded"}
+{"id": "sa_21", "raw": "React", "expected_slug": "react", "expected_canonical": "React", "notes": "identity"}
+{"id": "sa_22", "raw": "node", "expected_slug": "nodejs", "expected_canonical": "Node.js", "notes": "nickname"}
+{"id": "sa_23", "raw": "nodejs", "expected_slug": "nodejs", "expected_canonical": "Node.js", "notes": "slug-like"}
+{"id": "sa_24", "raw": "Node.js", "expected_slug": "nodejs", "expected_canonical": "Node.js", "notes": "canonical form"}
+{"id": "sa_25", "raw": "tf", "expected_slug": "terraform", "expected_canonical": "Terraform", "notes": "ambiguous nickname — only if seeded as terraform"}
+{"id": "sa_26", "raw": "AWS", "expected_slug": "aws", "expected_canonical": "AWS", "notes": "casing"}
+{"id": "sa_27", "raw": "amazon web services", "expected_slug": "aws", "expected_canonical": "AWS", "notes": "long form if seeded"}
+{"id": "sa_28", "raw": "fastapi", "expected_slug": "fastapi", "expected_canonical": "FastAPI", "notes": "lowercase"}
+{"id": "sa_29", "raw": "FastAPI", "expected_slug": "fastapi", "expected_canonical": "FastAPI", "notes": "identity"}
+{"id": "sa_30", "raw": "  Python  ", "expected_slug": "python", "expected_canonical": "Python", "notes": "whitespace normalize"}

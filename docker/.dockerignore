@@ -1,0 +1,33 @@
+# Used when build context is the repo root
+#   docker build -f docker/Dockerfile .
+#   docker compose -f docker/compose.yml build
+
+.git
+.gitignore
+.cursor
+.venv
+venv
+__pycache__
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+.env
+.env.*
+!.env.example
+
+# Local / docs / evals — not needed in the image
+evals
+docs
+*.md
+!README.md
+
+# IDE / OS
+.DS_Store
+.idea
+.vscode
+
+# Docker folder itself isn't needed inside the image
+docker

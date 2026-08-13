@@ -15,6 +15,7 @@ from app.schemas.background_job import BackgroundJobResponse
 
 KIND_GITHUB_SYNC = "github_sync"
 KIND_PROOF_PROFILE_REBUILD = "proof_profile_rebuild"
+KIND_RESUME_ANALYZE = "resume_analyze"
 
 _ACTIVE = (BGJobStatus.QUEUED, BGJobStatus.RUNNING)
 

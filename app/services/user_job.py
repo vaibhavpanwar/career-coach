@@ -3,24 +3,22 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.helpers.job_match import evaluate_job_match
 from app.helpers.job_rank import RankedJob, rank_jobs
 from app.helpers.jsearch_api import search_jobs
 from app.models import JobSearch
 from app.models.career_memory import CareerMemory
 from app.models.profile import Profile
-from app.models.user_job import JobStatus, UserJob
+from app.models.user_job import PIPELINE_STATUSES, JobStatus, UserJob
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.user_job import (
     JSearchJob,
     RankedJobItem,
     RankedJobsResponse,
-    UserJobRequest,
     UserJobResponse,
 )
 
@@ -63,12 +61,11 @@ def _build_search_query(
         role_source = "skills_fallback"
 
     if not role:
-        raise HTTPException(
+        raise AppError(
+            "Set target_role or preferred_roles on your profile "
+            "(or pass ?q=...), or build career memory first",
+            code="SEARCH_TITLE_REQUIRED",
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "Set target_role or preferred_roles on your profile "
-                "(or pass ?q=...), or build career memory first"
-            ),
         )
 
     parts = [role]
@@ -195,7 +192,7 @@ def _upsert_jsearch_job(
             apply_link=job.job_apply_link,
             employment_type=job.job_employment_type,
             is_remote=job.job_is_remote,
-            status=JobStatus.SAVED,
+            status=JobStatus.RECOMMENDED,
             source="jsearch",
             job_posted_at=posted_at,
             job_expires_at=expires_at,
@@ -231,12 +228,18 @@ def _upsert_jsearch_job(
     return existing
 
 
-def list_user_jobs(user_id: int, db: Session) -> list[UserJobResponse]:
-    jobs = db.scalars(
-        select(UserJob)
-        .where(UserJob.user_id == user_id)
-        .order_by(UserJob.updated_at.desc())
-    ).all()
+def list_user_jobs(
+    user_id: int,
+    db: Session,
+    *,
+    status: JobStatus | None = None,
+) -> list[UserJobResponse]:
+    stmt = select(UserJob).where(UserJob.user_id == user_id)
+    if status is not None:
+        stmt = stmt.where(UserJob.status == status)
+    else:
+        stmt = stmt.where(UserJob.status.in_(PIPELINE_STATUSES))
+    jobs = db.scalars(stmt.order_by(UserJob.updated_at.desc())).all()
     return [UserJobResponse.model_validate(job) for job in jobs]
 
 
@@ -245,9 +248,10 @@ def get_user_job(job_id: int, user_id: int, db: Session) -> UserJobResponse:
         select(UserJob).where(UserJob.id == job_id, UserJob.user_id == user_id)
     )
     if not job:
-        raise HTTPException(
+        raise AppError(
+            "Job not found",
+            code="JOB_NOT_FOUND",
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Job not found",
         )
     return UserJobResponse.model_validate(job)
 
@@ -259,9 +263,10 @@ def update_job_status(
         select(UserJob).where(UserJob.user_id == user_id, UserJob.id == job_id)
     )
     if not job_exists:
-        raise HTTPException(
+        raise AppError(
+            "Job does not exist",
+            code="JOB_NOT_FOUND",
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Job does not exist",
         )
     job_exists.status = job_status
     if job_status == JobStatus.APPLIED and job_exists.applied_at is None:
@@ -291,9 +296,10 @@ def fetch_user_jobs(
         and (profile.target_role or profile.preferred_roles or profile.current_role)
     )
     if not q and memory is None and not has_profile_role:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Set target_role / preferred_roles, pass ?q=..., or build career memory first",
+        raise AppError(
+            "Set target_role / preferred_roles, pass ?q=..., or build career memory first",
+            code="SEARCH_TITLE_REQUIRED",
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     query, role_source = _build_search_query(memory, profile, user_query=q)
@@ -343,18 +349,19 @@ def fetch_user_jobs(
             required_skill_ids=r.matched_skill_ids,
         )
 
-    db.add(
-        JobSearch(
-            user_id=user_id,
-            query=query,
-            country=country,
-            params=params,
-            result_count=len(items),
-            provider_ms=provider_ms,
-            results=_items_payload(items),
+    if items:
+        db.add(
+            JobSearch(
+                user_id=user_id,
+                query=query,
+                country=country,
+                params=params,
+                result_count=len(items),
+                provider_ms=provider_ms,
+                results=_items_payload(items),
+            )
         )
-    )
-    db.commit()
+        db.commit()
 
     return RankedJobsResponse(
         query=query,

@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.session import Base
 
@@ -41,6 +41,10 @@ class Profile(Base):
     target_role: Mapped[str | None] = mapped_column(String(255), nullable=True)
     country: Mapped[str | None] = mapped_column(String(2), nullable=True)
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Reserved for later search prefs UI. Search flow does not read this yet.
+    job_search_prefs: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB, nullable=True
+    )
     inferred_from_resume: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

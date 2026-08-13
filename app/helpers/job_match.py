@@ -7,7 +7,7 @@ from app.schemas.user_job import JobMatchResult
 
 def evaluate_job_match(
     memory: CareerMemoryResponse,
-    user_id: int,
+    user_id: int | None,
     *,
     title: str,
     description: str | None,

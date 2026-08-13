@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 
 
 class JobStatus(str, Enum):
+    """Pipeline statuses. Search hits start as recommended; user promotes to saved."""
+
+    RECOMMENDED = "recommended"
     NO_RESPONSE = "no response"
     SAVED = "saved"
     APPLIED = "applied"
@@ -32,6 +35,19 @@ class JobStatus(str, Enum):
     OFFER = "offer"
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
+
+
+# Explicit pipeline (user bookmarked / tracking) — excludes search feed.
+PIPELINE_STATUSES = (
+    JobStatus.NO_RESPONSE,
+    JobStatus.SAVED,
+    JobStatus.APPLIED,
+    JobStatus.SCREENING,
+    JobStatus.INTERVIEW,
+    JobStatus.OFFER,
+    JobStatus.REJECTED,
+    JobStatus.WITHDRAWN,
+)
 
 
 class UserJob(Base):
@@ -62,7 +78,7 @@ class UserJob(Base):
 
     status: Mapped[JobStatus] = mapped_column(
         SqlEnum(JobStatus, name="job_status"),
-        default=JobStatus.SAVED,
+        default=JobStatus.RECOMMENDED,
     )
 
     # AI Evaluation columns

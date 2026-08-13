@@ -45,13 +45,18 @@ def extract_structured(
     error: Exception | None = None
 
     try:
-        response, completion = client.chat.completions.create_with_completion(
-            model=model,
-            messages=messages,
-            temperature=temperature,
-            response_model=response_model,
-            extra_body={"reasoning_effort": thinking},
-        )
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "response_model": response_model,
+        }
+        # Only some providers/models accept reasoning_effort (e.g. local thinking
+        # models). Groq Llama rejects it entirely — omit when unused.
+        if thinking and thinking != "none":
+            kwargs["extra_body"] = {"reasoning_effort": thinking}
+
+        response, completion = client.chat.completions.create_with_completion(**kwargs)
         return response
     except Exception as exc:
         error = exc

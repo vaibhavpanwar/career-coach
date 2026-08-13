@@ -1,8 +1,11 @@
+from typing import Any
+
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.constants import AiFeatures
+from app.core.errors import AppError
 from app.helpers.ai import extract_structured
 from app.helpers.cloudinary_upload import upload_resume_pdf_bytes
 from app.helpers.pdf import extract_pdf_text_from_bytes
@@ -44,16 +47,36 @@ def create_resume(user_id: int, file: UploadFile, db: Session):
             detail="Only PDF resumes are allowed",
         )
 
-    exists = db.scalar(select(Resume).where(Resume.user_id == user_id))
-    if exists:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            detail="Resume already exists for user, try updating",
-        )
     data = file.file.read()
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Resume file is empty",
+        )
+    # Soft guard — Cloudinary / parsers choke on huge blobs
+    max_bytes = 5 * 1024 * 1024
+    if len(data) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Resume must be 5 MB or smaller",
+        )
 
     extracted_text = extract_pdf_text_from_bytes(data)
     uploaded_file = upload_resume_pdf_bytes(data, filename)
+
+    existing = db.scalar(select(Resume).where(Resume.user_id == user_id))
+    if existing:
+        # Replace in place so onboarding can recover from a bad first upload
+        existing.original_filename = filename
+        existing.storage_path = uploaded_file["storage_path"]
+        existing.content_type = uploaded_file["content_type"]
+        existing.file_size = uploaded_file["file_size"]
+        existing.extracted_text = extracted_text or None
+        existing.intelligence = None
+        db.commit()
+        db.refresh(existing)
+        return _to_response(existing)
+
     resume = Resume(
         original_filename=filename,
         storage_path=uploaded_file["storage_path"],
@@ -89,15 +112,37 @@ def update_resume(
     return _to_response(resume)
 
 
-def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence:
+def get_cached_intelligence(
+    user_id: int, db: Session
+) -> ResumeIntelligence | None:
+    resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
+    if not resume or not resume.intelligence:
+        return None
+    return ResumeIntelligence.model_validate(resume.intelligence)
+
+
+def require_resume_for_analyze(user_id: int, db: Session) -> Resume:
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
     if not resume or not resume.extracted_text:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            detail="Resume not created yet or is not valid",
+        raise AppError(
+            "Resume not created yet or has no extractable text.",
+            code="RESUME_NOT_READY",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
+    return resume
+
+
+def analyze_resume(user_id: int, force: bool, db: Session) -> dict[str, Any]:
+    """Run LLM extract and persist. Returns a small job result payload."""
+    resume = require_resume_for_analyze(user_id, db)
+
     if not force and resume.intelligence:
-        return ResumeIntelligence.model_validate(resume.intelligence)
+        intel = ResumeIntelligence.model_validate(resume.intelligence)
+        return {
+            "cached": True,
+            "skills": len(intel.skills or []),
+        }
+
     messages = [
         {"role": "system", "content": RESUME_EXTRACT.system},
         {
@@ -115,15 +160,21 @@ def analyze_resume(user_id: int, force: bool, db: Session) -> ResumeIntelligence
             prompt_version=RESUME_EXTRACT.version,
         )
         resume.intelligence = res.model_dump(mode="json")
-
         db.commit()
         db.refresh(resume)
-
-        return res
+        return {
+            "cached": False,
+            "skills": len(res.skills or []),
+        }
+    except AppError:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
-
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(f"Something went wrong while analyzing resume: {e}"),
-        )
+        raise AppError(
+            "Something went wrong while analyzing resume.",
+            code="RESUME_ANALYZE_FAILED",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            details={"reason": str(e)},
+            retryable=True,
+        ) from e

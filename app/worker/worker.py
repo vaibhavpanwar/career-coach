@@ -14,6 +14,7 @@ from app.services.background_job import (
 )
 from app.services.github_repo import sync_repos
 from app.services.proof_profile import rebuild_proof_profile
+from app.services.resume import analyze_resume
 
 
 def _load_job(db: Session, job_id: int, user_id: int) -> BackgroundJob | None:
@@ -86,7 +87,19 @@ async def proof_profile_rebuild(ctx, job_id: int, user_id: int) -> str:
     )
 
 
+async def resume_analyze(ctx, job_id: int, user_id: int, force: bool = False) -> str:
+    def work(db):
+        return analyze_resume(user_id=user_id, force=bool(force), db=db)
+
+    return _run_job(
+        job_id,
+        user_id,
+        work=work,
+        error_code="RESUME_ANALYZE_FAILED",
+    )
+
+
 class WorkerSettings:
-    functions = [github_sync, proof_profile_rebuild]
+    functions = [github_sync, proof_profile_rebuild, resume_analyze]
     redis_settings = get_redis_settings()
     job_timeout = 60 * 30

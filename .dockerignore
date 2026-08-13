@@ -1,0 +1,29 @@
+# Docker build context is the repo root — this file must live here.
+# Keep in sync with docker/.dockerignore
+
+.git
+.gitignore
+.cursor
+.venv
+venv
+__pycache__
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+.env
+.env.*
+!.env.example
+
+evals
+docs
+*.md
+!README.md
+
+.DS_Store
+.idea
+.vscode
+
+docker
