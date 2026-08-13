@@ -1,0 +1,82 @@
+# Local stack: API + ARQ worker + Postgres + Redis
+#
+# From repo root:
+#   docker compose -f docker/compose.yml up --build
+#
+# Needs a real env file at repo root (.env.local preferred, else .env).
+# Compose overrides DATABASE_URL / REDIS_URL to use service names.
+
+name: career-coach
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: career_coach
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d career_coach"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: career-coach:local
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: ../.env.local
+        required: false
+      - path: ../.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/career_coach
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: career-coach:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: ["arq", "app.worker.worker.WorkerSettings"]
+    env_file:
+      - path: ../.env.local
+        required: false
+      - path: ../.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/career_coach
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+volumes:
+  pgdata:
