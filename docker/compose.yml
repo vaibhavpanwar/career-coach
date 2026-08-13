@@ -7,6 +7,8 @@
 #   docker compose --env-file .env -f docker/compose.yml up -d --build
 # Local laptop (if you use .env.local):
 #   docker compose --env-file .env.local -f docker/compose.yml up --build
+# VPS with HTTPS (Caddy):
+#   docker compose --env-file .env --profile edge -f docker/compose.yml up -d --build
 #
 # Required in that env file:
 #   POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
@@ -90,5 +92,22 @@ services:
       api:
         condition: service_started
 
+  # HTTPS edge — only with: --profile edge
+  caddy:
+    profiles: ["edge"]
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
