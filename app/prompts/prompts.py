@@ -87,7 +87,7 @@ def resume_extract_user(resume_text: str) -> str:
 
 
 JOB_MATCH = Prompt(
-    version="job_match@1",
+    version="job_match@2",
     system=dedent("""
 You evaluate how well a candidate fits a job posting.
 Use ONLY the career memory and job description provided.
@@ -95,6 +95,7 @@ Do not invent skills or experience the candidate does not have.
 Rules:
 - match_score: 0-100 integer
 - Be honest — weak fit should score low
+- When uncertain between two scores, pick the lower one (prefer under-score over over-score)
 - missing_skills: skills the job needs that are weak/absent in memory
 - recommendations: concrete resume or learning tips (short bullets)
 - match_summary: 2-3 sentences explaining the score
