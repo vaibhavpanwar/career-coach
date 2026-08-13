@@ -1,10 +1,18 @@
-# Local stack: API + ARQ worker + Postgres + Redis
+# One env file at repo root (.env or .env.local).
+# Compose reads it twice:
+#   1) --env-file  → ${POSTGRES_*} substitution in this YAML
+#   2) env_file    → injected into api/worker containers
 #
 # From repo root:
-#   docker compose -f docker/compose.yml up --build
+#   docker compose --env-file .env -f docker/compose.yml up -d --build
+# Local laptop (if you use .env.local):
+#   docker compose --env-file .env.local -f docker/compose.yml up --build
 #
-# Needs a real env file at repo root (.env.local preferred, else .env).
-# Compose overrides DATABASE_URL / REDIS_URL to use service names.
+# Required in that env file:
+#   POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+#   (+ all app secrets: JWT, Cloudinary, etc.)
+# DATABASE_URL / REDIS_URL for host-local uvicorn can stay as localhost;
+# this file always overrides them to Docker service hostnames.
 
 name: career-coach
 
@@ -12,15 +20,19 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: career_coach
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your env file}
+      POSTGRES_DB: ${POSTGRES_DB:-career_coach}
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d career_coach"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -48,7 +60,7 @@ services:
       - path: ../.env
         required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/career_coach
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-career_coach}
       REDIS_URL: redis://redis:6379
     depends_on:
       db:
@@ -68,7 +80,7 @@ services:
       - path: ../.env
         required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/career_coach
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-career_coach}
       REDIS_URL: redis://redis:6379
     depends_on:
       db:
