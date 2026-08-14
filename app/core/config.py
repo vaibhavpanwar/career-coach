@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     openai_base_url: str = "http://localhost:11434/v1"
     openai_api_key: str = "ollama"
     openai_model: str = "qwen3.5:9b"
+    # Optional override for mentor context meter (tokens). When unset, resolved per model.
+    openai_context_limit: int | None = None
 
     github_client_id: str
     github_client_secret: str
