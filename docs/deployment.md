@@ -136,10 +136,12 @@ curl -fsS https://career-coach-api.vaibhavpanwar.com/health
 
 ## Demo seed (skills + 2 accounts)
 
-One-time (or after `--reset`) on the VPS after deploy:
+One-time (or after `--reset`) on the VPS after deploy. **Rebuild the image** after seed scripts change (`script/` is baked into the image):
 
 ```bash
 cd ~/career-coach
+git pull   # or wait for CI deploy
+docker compose --env-file .env --profile edge -f docker/compose.yml up -d --build
 
 # 1. Skills catalog (~100 skills + aliases) — required for proof profile
 docker compose --env-file .env --profile edge -f docker/compose.yml exec -T api \

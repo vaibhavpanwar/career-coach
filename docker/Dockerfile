@@ -23,6 +23,7 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 COPY data ./data
+COPY script ./script
 
 RUN uv sync --frozen --no-dev
 
