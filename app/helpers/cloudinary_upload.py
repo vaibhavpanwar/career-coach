@@ -10,9 +10,7 @@ from fastapi import HTTPException, status
 
 from app.core.config import settings
 
-_RAW_PUBLIC_ID_RE = re.compile(
-    r"/(?:image|raw|video)/upload/(?:v\d+/)?(.+?)(?:\?.*)?$"
-)
+_RAW_PUBLIC_ID_RE = re.compile(r"/(?:image|raw|video)/upload/(?:v\d+/)?(.+?)(?:\?.*)?$")
 
 
 class ResumeStorageFileNotFoundError(Exception):
@@ -24,6 +22,7 @@ def public_id_from_secure_url(url: str) -> str | None:
     if not match:
         return None
     return match.group(1)
+
 
 cloudinary.config(
     cloud_name=settings.CLOUDINARY_CLOUD_NAME,
