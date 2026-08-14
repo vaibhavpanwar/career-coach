@@ -1,0 +1,23 @@
+# Pre-push lint (matches .github/workflows/ci.yml).
+# One-time setup: uv run pre-commit install --hook-type pre-push
+
+default_install_hook_types: [pre-push]
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check-app
+        name: ruff check app
+        entry: uv run ruff check app
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
+      - id: ruff-format-app
+        name: ruff format app
+        entry: uv run ruff format --check app
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
