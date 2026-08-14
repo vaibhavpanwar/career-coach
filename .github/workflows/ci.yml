@@ -23,3 +23,23 @@ jobs:
 
       - name: Ruff format
         run: uv run ruff format --check app
+
+  deploy:
+    needs: lint
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            cd ~/career-coach
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose --env-file .env --profile edge -f docker/compose.yml up -d --build
+            docker compose --env-file .env --profile edge -f docker/compose.yml exec -T api alembic upgrade head
