@@ -134,6 +134,51 @@ curl -fsS https://career-coach-api.vaibhavpanwar.com/health
 
 ---
 
+## Demo seed (skills + 2 accounts)
+
+One-time (or after `--reset`) on the VPS after deploy:
+
+```bash
+cd ~/career-coach
+
+# 1. Skills catalog (~100 skills + aliases) — required for proof profile
+docker compose --env-file .env --profile edge -f docker/compose.yml exec -T api \
+  env PYTHONPATH=. uv run python script/seed_skills.py
+
+# 2. Demo accounts: Shekhar Bhowmick + Swarnajit Kadam
+docker compose --env-file .env --profile edge -f docker/compose.yml exec -T api \
+  env PYTHONPATH=. uv run python script/seed_demo.py
+```
+
+`seed_demo.py` also runs `seed_skills` automatically unless you pass `--skip-skills`.
+
+Re-create demo users from scratch:
+
+```bash
+docker compose --env-file .env --profile edge -f docker/compose.yml exec -T api \
+  env PYTHONPATH=. uv run python script/seed_demo.py --reset
+```
+
+**Demo logins** (password `Demo@2026`, override with `DEMO_SEED_PASSWORD`):
+
+| Name | Email |
+|---|---|
+| Shekhar Bhowmick | `shekhar.bhowmick@demo.career-coach.in` |
+| Swarnajit Kadam | `swarnajit.kadam@demo.career-coach.in` |
+
+Data lives in `data/demo/accounts.yaml` + `data/demo/resumes/*.txt`.
+
+**During demo:** run proof profile rebuild live; search jobs via JSearch; create mentor chats yourself. **Do not click GitHub Sync** — connection is mocked.
+
+Local (no Docker):
+
+```bash
+PYTHONPATH=. uv run python script/seed_skills.py
+PYTHONPATH=. uv run python script/seed_demo.py
+```
+
+---
+
 ## What CI does **not** protect
 
 - Logic bugs (only ruff today)

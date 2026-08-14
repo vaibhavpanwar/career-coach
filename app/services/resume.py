@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 from app.core.constants import AiFeatures
 from app.core.errors import AppError
 from app.helpers.ai import extract_structured
-from app.helpers.cloudinary_upload import upload_resume_pdf_bytes
+from app.helpers.cloudinary_upload import (
+    ResumeStorageFileNotFoundError,
+    fetch_raw_file_bytes,
+    upload_resume_pdf_bytes,
+)
 from app.helpers.pdf import extract_pdf_text_from_bytes
 from app.models import Resume
 from app.prompts.prompts import RESUME_EXTRACT, resume_extract_user
@@ -51,16 +55,20 @@ def get_resume_file(user_id: int, db: Session) -> tuple[Resume, bytes]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Resume not created yet")
 
     try:
-        with httpx.Client(timeout=30.0, follow_redirects=True) as client:
-            response = client.get(resume.storage_path)
-            response.raise_for_status()
+        data = fetch_raw_file_bytes(resume.storage_path)
+    except ResumeStorageFileNotFoundError as exc:
+        raise AppError(
+            "Resume file not found in storage. Please re-upload your resume.",
+            code="RESUME_FILE_NOT_FOUND",
+            status_code=status.HTTP_404_NOT_FOUND,
+        ) from exc
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not fetch resume file from storage",
         ) from exc
 
-    return resume, response.content
+    return resume, data
 
 
 def get_resume_file_headers(resume: Resume) -> dict[str, str]:

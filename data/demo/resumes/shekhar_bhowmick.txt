@@ -1,0 +1,30 @@
+SHEKHAR BHOWMICK
+Bengaluru, India | shekhar.bhowmick@demo.career-coach.in | +91 98765 43210
+linkedin.com/in/shekhar-bhowmick | github.com/demo-shekhar-bhowmick
+
+SUMMARY
+Frontend engineer with 4+ years building customer-facing web apps for Indian fintech
+and e-commerce. Strong in React, TypeScript, and design systems. Comfortable owning
+features end-to-end from API integration to production monitoring.
+
+EXPERIENCE
+
+Flipkart — Software Development Engineer (Frontend)          Aug 2022 – Present
+- Built checkout micro-frontend serving 2M+ daily sessions using React and TypeScript.
+- Reduced bundle size 28% via code-splitting and lazy-loaded route modules.
+- Introduced Jest + React Testing Library; raised unit test coverage from 12% to 61%.
+- Partnered with design on an internal component library adopted by 4 product squads.
+
+Razorpay — Frontend Engineer                               Jun 2020 – Jul 2022
+- Shipped merchant dashboard widgets with Redux Toolkit and REST APIs.
+- Migrated legacy class components to functional React + hooks across 18 screens.
+- Improved Core Web Vitals (LCP) on payments summary page by 35%.
+
+PROJECTS
+Career Coach UI Kit — Open-source React component primitives (TypeScript, Storybook).
+
+SKILLS
+React, TypeScript, JavaScript, Redux, Jest, Next.js, GraphQL, HTML, CSS, Git
+
+EDUCATION
+B.Tech Computer Science — VIT Vellore (2016 – 2020)

@@ -1,0 +1,30 @@
+SWARNAJIT KADAM
+Pune, India | swarnajit.kadam@demo.career-coach.in | +91 91234 56780
+linkedin.com/in/swarnajit-kadam | github.com/demo-swarnajit-kadam
+
+SUMMARY
+Backend engineer with 6+ years designing APIs and data services for high-traffic
+Indian consumer platforms. Deep experience in Python, FastAPI, PostgreSQL, and AWS.
+Interested in platform reliability, observability, and pragmatic system design.
+
+EXPERIENCE
+
+PhonePe — Senior Backend Engineer                          Jan 2023 – Present
+- Owns settlement reconciliation APIs processing 500K+ events/day (FastAPI, PostgreSQL).
+- Cut p99 latency 40% by adding Redis caching and query index tuning.
+- Led migration of 3 monolith endpoints to async workers with idempotent handlers.
+- On-call rotation for payment ledger services; authored runbooks and Grafana dashboards.
+
+Zomato — Backend Engineer                                  Jul 2019 – Dec 2022
+- Built order-tracking and notification services in Python (Flask → FastAPI migration).
+- Designed PostgreSQL schemas for restaurant catalog sync; handled 10M+ row backfills.
+- Deployed services on AWS ECS with Docker; integrated SQS for async fan-out.
+
+PROJECTS
+Payment Gateway Service — Sample FastAPI microservice with Postgres and Redis.
+
+SKILLS
+Python, FastAPI, PostgreSQL, Redis, AWS, Docker, Kubernetes, REST APIs, Git
+
+EDUCATION
+B.E. Information Technology — COEP Pune (2015 – 2019)

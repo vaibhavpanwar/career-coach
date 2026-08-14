@@ -1,0 +1,353 @@
+# Demo accounts for live product demos.
+# Run: PYTHONPATH=. uv run python script/seed_demo.py
+
+accounts:
+  - key: shekhar
+    user:
+      email: shekhar.bhowmick@demo.career-coach.in
+    profile:
+      full_name: Shekhar Bhowmick
+      experience_years: 4
+      current_role: Software Development Engineer (Frontend)
+      target_role: Senior Frontend Engineer
+      preferred_roles:
+        - Senior Frontend Engineer
+        - Frontend Tech Lead
+        - React Engineer
+      preferred_locations:
+        - Bengaluru
+        - Remote
+        - Hyderabad
+      salary_expectation: 2800000
+      country: IN
+      timezone: Asia/Kolkata
+    resume:
+      text_file: shekhar_bhowmick.txt
+      pdf_filename: shekhar_bhowmick.pdf
+      intelligence:
+        name: Shekhar Bhowmick
+        objective: >-
+          Frontend engineer with 4+ years in Indian fintech and e-commerce,
+          seeking senior React/TypeScript roles in product-led teams.
+        total_experience_years: 4.2
+        skills:
+          - name: React
+            category: framework
+          - name: TypeScript
+            category: language
+          - name: JavaScript
+            category: language
+          - name: Redux
+            category: framework
+          - name: Jest
+            category: tool
+          - name: Next.js
+            category: framework
+          - name: GraphQL
+            category: concept
+        experience:
+          - company: Flipkart
+            title: Software Development Engineer (Frontend)
+            start_date: Aug 2022
+            end_date: Present
+            bullets:
+              - Built checkout micro-frontend serving 2M+ daily sessions using React and TypeScript.
+              - Reduced bundle size 28% via code-splitting and lazy-loaded route modules.
+              - Introduced Jest + React Testing Library; raised unit test coverage from 12% to 61%.
+          - company: Razorpay
+            title: Frontend Engineer
+            start_date: Jun 2020
+            end_date: Jul 2022
+            bullets:
+              - Shipped merchant dashboard widgets with Redux Toolkit and REST APIs.
+              - Migrated legacy class components to functional React + hooks across 18 screens.
+        projects:
+          - name: Career Coach UI Kit
+            technologies:
+              - React
+              - TypeScript
+              - Storybook
+            description: Open-source React component primitives for dashboards.
+        education:
+          - type: bachelors
+            institution: VIT Vellore
+            primary_subject: Computer Science
+            start_date: "2016"
+            end_date: "2020"
+        hobbies:
+          - badminton
+          - mechanical keyboards
+    github:
+      github_user_id: "990001"
+      username: demo-shekhar-bhowmick
+      avatar: https://avatars.githubusercontent.com/u/990001?v=4
+      repos:
+        - github_repo_id: 9901001
+          name: ui-component-kit
+          full_name: demo-shekhar-bhowmick/ui-component-kit
+          description: Reusable React + TypeScript components for internal dashboards.
+          language: TypeScript
+          stars: 42
+          forks: 8
+          languages:
+            TypeScript: 72000
+            JavaScript: 18000
+          topics:
+            - react
+            - typescript
+            - design-system
+          readme_text: >-
+            A lightweight React component kit with buttons, tables, and form primitives.
+            Built with TypeScript and tested with Jest.
+          repo_skills:
+            - slug: react
+              source: manifest
+              weight: 0.900
+            - slug: typescript
+              source: language
+              weight: 0.850
+            - slug: jest
+              source: readme
+              weight: 0.700
+          commits:
+            - sha: demo_shekhar_ui_001a2b3c4d5e6f7
+              message: "feat: add DataTable with sortable columns"
+            - sha: demo_shekhar_ui_002b3c4d5e6f7a8
+              message: "test: cover Button variants with Jest"
+            - sha: demo_shekhar_ui_003c4d5e6f7a8b9
+              message: "chore: publish Storybook docs"
+
+        - github_repo_id: 9901002
+          name: devlog-api
+          full_name: demo-shekhar-bhowmick/devlog-api
+          description: Small Node.js API for personal dev blog posts.
+          language: JavaScript
+          stars: 11
+          forks: 2
+          languages:
+            JavaScript: 45000
+            TypeScript: 5000
+          topics:
+            - nodejs
+            - express
+          readme_text: >-
+            Express-based REST API for a dev blog. Uses Node.js and Mongo-style JSON storage.
+          repo_skills:
+            - slug: nodejs
+              source: language
+              weight: 0.820
+            - slug: javascript
+              source: language
+              weight: 0.780
+          commits:
+            - sha: demo_shekhar_api_001a2b3c4d5e6f7
+              message: "feat: add POST /posts endpoint"
+            - sha: demo_shekhar_api_002b3c4d5e6f7a8
+              message: "fix: validate markdown body length"
+
+        - github_repo_id: 9901003
+          name: portfolio-2024
+          full_name: demo-shekhar-bhowmick/portfolio-2024
+          description: Personal portfolio built with Next.js.
+          language: TypeScript
+          stars: 6
+          forks: 1
+          languages:
+            TypeScript: 30000
+            CSS: 8000
+          topics:
+            - nextjs
+            - portfolio
+          readme_text: >-
+            Portfolio site using Next.js App Router and static export.
+          repo_skills:
+            - slug: nextjs
+              source: manifest
+              weight: 0.880
+            - slug: typescript
+              source: language
+              weight: 0.800
+          commits:
+            - sha: demo_shekhar_pf_001a2b3c4d5e6f7
+              message: "feat: add projects section"
+
+  - key: swarnajit
+    user:
+      email: swarnajit.kadam@demo.career-coach.in
+    profile:
+      full_name: Swarnajit Kadam
+      experience_years: 6
+      current_role: Senior Backend Engineer
+      target_role: Staff Backend Engineer
+      preferred_roles:
+        - Senior Backend Engineer
+        - Platform Engineer
+        - Staff Engineer
+      preferred_locations:
+        - Pune
+        - Bengaluru
+        - Remote
+      salary_expectation: 4200000
+      country: IN
+      timezone: Asia/Kolkata
+    resume:
+      text_file: swarnajit_kadam.txt
+      pdf_filename: swarnajit_kadam.pdf
+      intelligence:
+        name: Swarnajit Kadam
+        objective: >-
+          Backend engineer with 6+ years building payment and logistics APIs at scale.
+          Looking for staff-level platform or backend roles.
+        total_experience_years: 6.1
+        skills:
+          - name: Python
+            category: language
+          - name: FastAPI
+            category: framework
+          - name: PostgreSQL
+            category: tool
+          - name: Redis
+            category: tool
+          - name: AWS
+            category: platform
+          - name: Docker
+            category: platform
+          - name: Kubernetes
+            category: platform
+        experience:
+          - company: PhonePe
+            title: Senior Backend Engineer
+            start_date: Jan 2023
+            end_date: Present
+            bullets:
+              - Owns settlement reconciliation APIs processing 500K+ events/day.
+              - Cut p99 latency 40% with Redis caching and PostgreSQL index tuning.
+              - Led migration of monolith endpoints to async workers with idempotent handlers.
+          - company: Zomato
+            title: Backend Engineer
+            start_date: Jul 2019
+            end_date: Dec 2022
+            bullets:
+              - Built order-tracking services in Python; migrated Flask routes to FastAPI.
+              - Designed PostgreSQL schemas for restaurant catalog sync.
+        projects:
+          - name: Payment Gateway Service
+            technologies:
+              - Python
+              - FastAPI
+              - PostgreSQL
+              - Redis
+            description: Sample microservice for payment intent and settlement flows.
+        education:
+          - type: bachelors
+            institution: COEP Pune
+            primary_subject: Information Technology
+            start_date: "2015"
+            end_date: "2019"
+        hobbies:
+          - trekking
+          - chess
+    github:
+      github_user_id: "990002"
+      username: demo-swarnajit-kadam
+      avatar: https://avatars.githubusercontent.com/u/990002?v=4
+      repos:
+        - github_repo_id: 9902001
+          name: payment-gateway-service
+          full_name: demo-swarnajit-kadam/payment-gateway-service
+          description: FastAPI microservice for payment intents and ledger entries.
+          language: Python
+          stars: 58
+          forks: 12
+          languages:
+            Python: 95000
+            Shell: 3000
+          topics:
+            - fastapi
+            - payments
+            - postgresql
+          readme_text: >-
+            Payment gateway demo service built with FastAPI, PostgreSQL, and Redis.
+            Includes idempotent webhook handlers and Alembic migrations.
+          repo_skills:
+            - slug: python
+              source: language
+              weight: 0.920
+            - slug: fastapi
+              source: manifest
+              weight: 0.900
+            - slug: postgresql
+              source: readme
+              weight: 0.850
+            - slug: redis
+              source: manifest
+              weight: 0.800
+          commits:
+            - sha: demo_swarna_pg_001a2b3c4d5e6f7
+              message: "feat: add settlement reconciliation worker"
+            - sha: demo_swarna_pg_002b3c4d5e6f7a8
+              message: "perf: add Redis cache for merchant lookup"
+            - sha: demo_swarna_pg_003c4d5e6f7a8b9
+              message: "test: cover idempotent webhook handler"
+
+        - github_repo_id: 9902002
+          name: infra-scripts
+          full_name: demo-swarnajit-kadam/infra-scripts
+          description: Terraform modules and Docker compose stacks for staging environments.
+          language: HCL
+          stars: 19
+          forks: 4
+          languages:
+            HCL: 40000
+            Shell: 12000
+            Dockerfile: 8000
+          topics:
+            - terraform
+            - docker
+            - aws
+          readme_text: >-
+            Infrastructure-as-code snippets for ECS services on AWS.
+            Includes Terraform modules for VPC, RDS, and ECS task definitions.
+          repo_skills:
+            - slug: terraform
+              source: readme
+              weight: 0.880
+            - slug: docker
+              source: manifest
+              weight: 0.820
+            - slug: aws
+              source: description
+              weight: 0.750
+          commits:
+            - sha: demo_swarna_infra_001a2b3c4d5e6f7
+              message: "feat: add ECS service module"
+            - sha: demo_swarna_infra_002b3c4d5e6f7a8
+              message: "chore: pin Terraform provider versions"
+
+        - github_repo_id: 9902003
+          name: order-events-pipeline
+          full_name: demo-swarnajit-kadam/order-events-pipeline
+          description: Python workers consuming order events into PostgreSQL analytics tables.
+          language: Python
+          stars: 24
+          forks: 5
+          languages:
+            Python: 68000
+            SQL: 6000
+          topics:
+            - python
+            - postgresql
+            - data-pipeline
+          readme_text: >-
+            Batch and streaming workers that normalize order events into PostgreSQL
+            fact tables for reporting dashboards.
+          repo_skills:
+            - slug: python
+              source: language
+              weight: 0.900
+            - slug: postgresql
+              source: language
+              weight: 0.830
+          commits:
+            - sha: demo_swarna_pipe_001a2b3c4d5e6f7
+              message: "feat: add daily rollup job"
