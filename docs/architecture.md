@@ -1,848 +1,170 @@
 # Architecture
 
-> AI Career Mentor System Design
+How the career-coach backend is built today (as deployed).
 
 ---
 
-# Philosophy
+## High level
 
-The architecture should prioritize
+```
+React (Vercel)
+      │ HTTPS + JWT
+      ▼
+FastAPI (api container)
+      │
+      ├── PostgreSQL  — source of truth
+      ├── Redis       — ARQ job queue
+      └── worker      — github_sync, resume_analyze, proof_profile_rebuild
+      │
+      └── External: Groq/OpenRouter (LLM), Cloudinary, GitHub OAuth, JSearch
+```
 
-- Scalability
-- Maintainability
-- Learning
-- Clean Architecture
-- AI-first design
-
-This project is intentionally backend-heavy.
-
-Frontend is only a client.
-
-The backend contains all business logic.
-
----
-
-# High Level Architecture
-
-                    React Frontend
-
-                           │
-
-                    FastAPI Backend
-
-                           │
-
-        ┌────────────────────────────────┐
-        │                                │
-        │        API Layer               │
-        │                                │
-        └────────────────────────────────┘
-
-                           │
-
-        ┌────────────────────────────────┐
-        │                                │
-        │      Business Layer            │
-        │                                │
-        └────────────────────────────────┘
-
-                           │
-
- ┌─────────────┬───────────────┬──────────────┐
- │             │               │              │
- │ PostgreSQL  │  Redis        │  Vector DB   │
- │             │               │              │
- └─────────────┴───────────────┴──────────────┘
-
-                           │
-
-                   Background Workers
-
-                           │
-
-                  External Integrations
-
-- GitHub API
-- Gmail API
-- JSearch API
-- OpenAI / Gemini
+Frontend is a thin client. Business logic lives in `app/services/`.
 
 ---
 
-# Backend Stack
+## Backend layout
 
-Language
-
-Python
-
-Framework
-
-FastAPI
-
-Database
-
-PostgreSQL
-
-ORM
-
-SQLAlchemy
-
-Migration
-
-Alembic
-
-Caching
-
-Redis
-
-Background Jobs
-
-Celery
-
-Vector Database
-
-pgvector
-
-Authentication
-
-JWT
-
-File Storage
-
-Local
-Later S3
-
-AI
-
-OpenAI
-Gemini
-Open Source Models
-
-Deployment
-
-Docker
-
----
-
-# Folder Structure
-
+```
 app/
+  api/routes/     HTTP routers (auth, resume, jobs, mentor, …)
+  services/       Business logic
+  models/         SQLAlchemy ORM
+  schemas/        Pydantic request/response
+  auth/           JWT helpers
+  worker/         ARQ task definitions
+  core/           config, errors, redis
+  database/       engine, session, Base
+alembic/          migrations
+docker/           Dockerfile, compose, Caddyfile
+evals/            offline LLM quality harness (not in prod path)
+```
 
-    api/
-
-    core/
-
-    config/
-
-    database/
-
-    models/
-
-    schemas/
-
-    services/
-
-    # repositories/   # optional later — not required by default
-
-    ai/
-
-    rag/
-
-    workers/
-
-    auth/
-
-    integrations/
-
-    utils/
-
-    tests/
-
-main.py
+**Stack:** Python 3.12 · FastAPI · SQLAlchemy 2 · Alembic · ARQ · Postgres 16 · Redis 7
 
 ---
 
-# Layered Architecture
+## API surface (routers)
 
-API Layer
-
-Only handles
-
-- Requests
-- Responses
-- Validation
-
-Never business logic.
-
----
-
-Service Layer
-
-Contains
-
-Business Rules
-
-Examples
-
-Resume Service
-
-GitHub Service
-
-Job Service
-
-Career Memory Service
-
-Mentor Service
+| Prefix | Purpose |
+|---|---|
+| `/auth` | register, login, me |
+| `/profile` | user profile CRUD |
+| `/resume` | upload, analyze, intelligence |
+| `/github` | OAuth connect |
+| `/github/repos` | sync repos (→ background job) |
+| `/career-memory` | LLM-facing career summary |
+| `/proof-profile` | evidence reconciliation view |
+| `/jobs` | search, save, evaluate, gap plan, bullets |
+| `/mentor` | conversations, streaming chat, context attach |
+| `/background-jobs` | poll async job status |
+| `/health` | liveness |
 
 ---
 
-Repository Layer (optional)
+## Database tables
 
-Not required for FastAPI community-style apps.
+ORM models in `app/models/`. Grouped by domain:
 
-Default: services use SQLAlchemy `Session` directly via `Depends(get_db)`.
+### Auth & profile
 
-Add repositories later only if:
+| Table | Model | Notes |
+|---|---|---|
+| `users` | `User` | email, password hash |
+| `profiles` | `Profile` | name, target role, etc. |
+| `resumes` | `Resume` | PDF metadata, parsed text, analysis JSON |
 
-- query logic becomes large/duplicated
-- you want a harder boundary for tests
-- you explicitly choose DDD-style layering
+### GitHub evidence
 
-When used, repositories only talk to the database — no AI, no business rules, no HTTP.
+| Table | Model | Notes |
+|---|---|---|
+| `github_connections` | `GithubConnection` | OAuth tokens |
+| `github_repos` | `GithubRepo` | synced repos |
+| `github_commits` | `GithubCommit` | commit metadata for skills |
 
----
+### Skills
 
-AI Layer
+| Table | Model | Notes |
+|---|---|---|
+| `skills` | `Skill` | canonical skill catalog |
+| `skill_aliases` | `SkillAlias` | normalize names → skill |
+| `user_skills` | `UserSkill` | user ↔ skill claims |
+| `repo_skills` | `RepoSkill` | skills inferred from repos |
 
-Responsible for
+### Jobs
 
-Prompt Engineering
+| Table | Model | Notes |
+|---|---|---|
+| `user_jobs` | `UserJob` | saved/tracked jobs, status pipeline |
+| `job_searches` | `JobSearch` | search session metadata |
+| `job_artifacts` | `JobArtifact` | LLM outputs (bullets, gap plan, report) |
 
-LLM Calls
+### Mentor & memory
 
-Structured Outputs
+| Table | Model | Notes |
+|---|---|---|
+| `career_memories` | `CareerMemory` | condensed career context for LLM |
+| `mentor_conversations` | `MentorConversation` | chat threads |
+| `mentor_messages` | `MentorMessage` | messages + tool calls |
 
-Career Memory Updates
+### Ops & cost
 
-Resume Analysis
+| Table | Model | Notes |
+|---|---|---|
+| `background_jobs` | `BackgroundJob` | ARQ job status (github_sync, …) |
+| `llm_calls` | `LLMCall` | token/cost tracking |
+| `llm_call_payloads` | `LLMCallPayload` | request/response blobs |
 
-Job Matching
-
----
-
-Mentor / Agent Layer
-
-Responsible for
-
-Tool calling over existing services
-
-Career chat / Q&A
-
-Orchestrating memory, jobs, resume, GitHub context
-
----
-
-Retrieval Layer (optional, after mentor tools)
-
-Responsible for
-
-Chunking **existing** long text (resume, READMEs, saved JDs)
-
-Embeddings + pgvector similarity
-
-`retrieve_my_context` tool for the mentor agent
-
-Not the primary path for structured facts (those stay SQL / career memory).
-
-User “upload any PDF” Knowledge Base is a later add-on, not core.
+Relationships: almost everything `user_id` → `users.id` with `ON DELETE CASCADE`.
 
 ---
 
-Worker Layer
+## Background jobs (ARQ)
 
-Runs scheduled tasks.
+Worker entry: `app.worker.worker.WorkerSettings`
 
-Examples
+| Task | Trigger | Work |
+|---|---|---|
+| `github_sync` | POST `/github/repos/sync` | Pull repos/commits |
+| `resume_analyze` | POST `/resume/analyze` | LLM skill extraction |
+| `proof_profile_rebuild` | internal / profile flows | Recompute proof profile |
 
-Daily GitHub Sync
-
-Daily Job Sync
-
-Career Memory Refresh
-
-Embedding Generation
+Queue state in Redis; **status** in `background_jobs` table.
 
 ---
 
-Core Services
+## Request flow example (mentor message)
 
-Authentication Service
-
-Login
-
-Registration
-
-JWT
-
-Password Reset
-
----
-
-Resume Service
-
-Upload Resume
-
-Extract Text
-
-Store Resume
-
-Trigger AI Analysis
+```
+POST /mentor/conversations/{id}/messages
+  → route (mentor.py)
+  → service: load context, budget check, call LLM (streaming)
+  → persist MentorMessage + LLMCall
+  → optional tool calls → read user data from DB
+  → SSE stream to client
+```
 
 ---
 
-GitHub Service
+## Config
 
-OAuth
+`app/core/config.py` — pydantic-settings from `.env` / `.env.local`.
 
-Repository Sync
-
-Languages
-
-README
-
-Commits
-
-Projects
+Production safety: rejects default JWT, `DEBUG=true`, short secrets when `APP_ENV=production`.
 
 ---
 
-Job Service
+## What we are **not** using (yet)
 
-Fetch Jobs
-
-Store Jobs
-
-Rank Jobs
-
-Update Jobs
+- pgvector / RAG retrieval
+- Celery (using ARQ)
+- Managed RDS / ElastiCache (Postgres + Redis in Compose)
+- Kubernetes
 
 ---
 
-Career Memory Service
-
-Most important service.
-
-Responsibilities
-
-Maintain user profile.
-
-Merge information.
-
-Update memory.
-
-Never overwrite blindly.
-
-Always merge intelligently.
-
----
-
-Mentor Service
-
-Answers user questions via tool-calling agent.
-
-Uses tools over
-
-Career Memory
-
-Profile
-
-Current / saved Jobs
-
-Resume
-
-GitHub
-
-Optional retrieval (embeddings) for long text
-
----
-
-AI Service
-
-Centralized LLM wrapper.
-
-Responsibilities
-
-Prompt Templates
-
-JSON Outputs
-
-Retries
-
-Token Usage
-
-Model Selection
-
-Evaluation
-
----
-
-Database Design
-
-Users
-
-Stores
-
-Authentication
-
----
-
-Profiles
-
-Stores
-
-Experience
-
-Salary
-
-Location
-
-Preferences
-
----
-
-Resumes
-
-Stores
-
-Resume Files
-
-Resume Metadata
-
-Version History
-
----
-
-Repositories
-
-Stores
-
-GitHub metadata.
-
-Examples
-
-Name
-
-Language
-
-Stars
-
-Description
-
-Created Date
-
-Updated Date
-
----
-
-Jobs
-
-Stores
-
-Fetched jobs.
-
-Examples
-
-Title
-
-Company
-
-Location
-
-Salary
-
-Skills
-
-Description
-
-URL
-
----
-
-Career Memory
-
-Stores
-
-Structured AI memory.
-
-Example
-
-Skills
-
-Strengths
-
-Weaknesses
-
-Goals
-
-Interests
-
-Recommended Roles
-
-Growth Areas
-
----
-
-Documents
-
-Stores
-
-Every uploaded document.
-
-Examples
-
-Resume
-
-Certificates
-
-Offer Letters
-
-Notes
-
-Performance Reviews
-
----
-
-Chat History
-
-Stores
-
-Conversation history.
-
-Not AI memory.
-
-Only messages.
-
----
-
-Mentor Agent Flow (preferred)
-
-User Question
-
-↓
-
-LLM (tool calling)
-
-↓
-
-Tools (examples)
-
-- get_career_memory
-- get_profile
-- get_resume_intelligence
-- list_github_repos / readme
-- search_jobs / list_saved_jobs / evaluate_job
-- retrieve_my_context (optional, Phase 10)
-
-↓
-
-Tool results → final grounded answer
-
----
-
-Optional retrieval (existing sources only)
-
-Long text already in DB
-
-↓
-
-Chunking
-
-↓
-
-Embedding
-
-↓
-
-pgvector
-
-↓
-
-Mentor calls retrieve tool when needed
-
-Supported auto-sources first
-
-Resume text
-
-GitHub READMEs
-
-Saved job descriptions
-
-User-uploaded notes / certificates — later, optional
-
----
-
-Career Memory Architecture
-
-Resume
-
-+
-
-GitHub
-
-+
-
-Preferences
-
-+
-
-Jobs
-
-↓
-
-LLM
-
-↓
-
-Structured JSON
-
-↓
-
-PostgreSQL
-
-This is NOT RAG.
-
-This is structured memory.
-
----
-
-Background Workers
-
-Every Day
-
-Sync GitHub
-
-Fetch Jobs
-
-Generate Insights
-
-Update Career Memory
-
-Refresh Embeddings
-
-Delete Expired Jobs
-
----
-
-Caching Strategy
-
-Redis stores
-
-Sessions
-
-Frequently Used Jobs
-
-LLM Responses
-
-Temporary AI Results
-
-Rate Limits
-
----
-
-Authentication Flow
-
-Register
-
-↓
-
-Verify
-
-↓
-
-Login
-
-↓
-
-JWT
-
-↓
-
-Protected APIs
-
----
-
-GitHub Sync Flow
-
-OAuth
-
-↓
-
-Access Token
-
-↓
-
-Repositories
-
-↓
-
-Store Metadata
-
-↓
-
-README Extraction
-
-↓
-
-Embedding Generation
-
-↓
-
-Career Memory Update
-
----
-
-Resume Flow
-
-Upload
-
-↓
-
-Extract Text
-
-↓
-
-LLM Analysis
-
-↓
-
-Structured JSON
-
-↓
-
-Career Memory
-
-↓
-
-Embeddings
-
----
-
-Job Matching Flow
-
-Career Memory
-
-+
-
-Job Description
-
-↓
-
-AI
-
-↓
-
-Match Score
-
-↓
-
-Missing Skills
-
-↓
-
-Resume Suggestions
-
----
-
-Mentor Chat Flow
-
-User Question
-
-↓
-
-Mentor agent (tool loop)
-
-↓
-
-Career Memory / Profile / Resume / GitHub / Jobs tools
-
-↓
-
-Optional: vector retrieve on long text
-
-↓
-
-Response (grounded in tool output)
-
----
-
-Future Agent Architecture
-
-Start as one mentor agent + tools (Phase 9).
-
-Later split specialists if needed:
-
-Resume Agent
-
-Job Agent
-
-Mentor Agent (orchestrator)
-
-Learning Agent
-
-Interview Agent
-
-Every agent communicates through the backend.
-
-Prefer tools/services — no agent directly owns raw SQL sprawl.
-
-Everything goes through Services.
-
----
-
-Design Principles
-
-Business logic never inside routes.
-
-Never call OpenAI directly from APIs.
-
-Always use Services.
-
-Keep prompts centralized.
-
-Never duplicate prompts.
-
-Services own business rules and (by default) DB access.
-
-DB/query helpers never call LLMs.
-
-Workers never expose APIs.
-
-Keep AI stateless.
-
-Career Memory stores long-term intelligence.
-
----
-
-Scalability
-
-Frontend can be replaced.
-
-LLM provider can change.
-
-Vector DB can change.
-
-Database can scale independently.
-
-Workers can scale independently.
-
-Everything should remain loosely coupled.
-
----
-
-Final Architecture Goal
-
-The backend should behave like an operating system for a person's career.
-
-Every service contributes one piece of intelligence.
-
-Together they create a persistent AI mentor that continuously grows with the user.
+## Related
+
+- Product flows: [product.md](product.md)
+- Deploy: [deployment.md](deployment.md)
+- Deep old HLD: [learning/hld.md](learning/hld.md)
