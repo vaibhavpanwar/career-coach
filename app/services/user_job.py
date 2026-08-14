@@ -110,16 +110,27 @@ def _items_payload(items: list[RankedJobItem]) -> list[dict[str, Any]]:
     return [item.model_dump(mode="json") for item in items]
 
 
+def _is_usable_cache(row: JobSearch | None) -> bool:
+    if row is None:
+        return False
+    if row.result_count <= 0:
+        return False
+    return bool(row.results)
+
+
 def _response_from_search_row(
     row: JobSearch,
     *,
     is_stale: bool,
+    from_cache: bool = True,
 ) -> RankedJobsResponse | None:
-    if row.results is None:
+    if not _is_usable_cache(row):
         return None
     try:
         jobs = [RankedJobItem.model_validate(item) for item in row.results]
     except Exception:
+        return None
+    if not jobs:
         return None
     return RankedJobsResponse(
         query=row.query,
@@ -128,6 +139,7 @@ def _response_from_search_row(
         result_count=row.result_count,
         provider_ms=row.provider_ms,
         is_stale=is_stale,
+        from_cache=from_cache,
         jobs=jobs,
     )
 
@@ -147,6 +159,7 @@ def _find_cached_search(
             JobSearch.query == query,
             JobSearch.country == country,
             JobSearch.results.is_not(None),
+            JobSearch.result_count > 0,
         )
         .order_by(JobSearch.created_at.desc())
     )
@@ -303,6 +316,7 @@ def fetch_user_jobs(
         )
 
     query, role_source = _build_search_query(memory, profile, user_query=q)
+    print(query, "check")
     country = (profile.country if profile and profile.country else "in").lower()
     params = {"num_pages": 2, "date_posted": "all", "role_source": role_source}
 
@@ -310,11 +324,10 @@ def fetch_user_jobs(
         cached = _find_cached_search(
             user_id, query, country, db, max_age=SEARCH_CACHE_TTL
         )
-        cached_response = (
-            _response_from_search_row(cached, is_stale=False) if cached else None
-        )
-        if cached_response is not None:
-            return cached_response
+        if _is_usable_cache(cached):
+            cached_response = _response_from_search_row(cached, is_stale=False)
+            if cached_response is not None:
+                return cached_response
 
     try:
         t0 = time.perf_counter()
@@ -328,13 +341,10 @@ def fetch_user_jobs(
     except AppError as exc:
         if exc.code in PROVIDER_ERROR_CODES:
             stale_row = _find_cached_search(user_id, query, country, db, max_age=None)
-            stale = (
-                _response_from_search_row(stale_row, is_stale=True)
-                if stale_row
-                else None
-            )
-            if stale is not None:
-                return stale
+            if _is_usable_cache(stale_row):
+                stale = _response_from_search_row(stale_row, is_stale=True)
+                if stale is not None:
+                    return stale
         raise
 
     ranked = rank_jobs(result.data.jobs, user_id, db)
@@ -370,5 +380,6 @@ def fetch_user_jobs(
         result_count=len(items),
         provider_ms=provider_ms,
         is_stale=False,
+        from_cache=False,
         jobs=items,
     )

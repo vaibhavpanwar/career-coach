@@ -76,6 +76,7 @@ class RankedJobsResponse(BaseModel):
     result_count: int
     provider_ms: int | None = None
     is_stale: bool = False
+    from_cache: bool = False
     jobs: list[RankedJobItem] = Field(default_factory=list)
 
 
