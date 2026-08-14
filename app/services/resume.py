@@ -1,5 +1,7 @@
 from typing import Any
+import hashlib
 
+import httpx
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,6 +37,42 @@ def get_resume(user_id: int, db: Session):
     if not resume:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Resume not created yet")
     return _to_response(resume)
+
+
+def _inline_content_disposition(filename: str) -> str:
+    safe = filename.replace("\\", "\\\\").replace('"', '\\"')
+    return f'inline; filename="{safe}"'
+
+
+def get_resume_file(user_id: int, db: Session) -> tuple[Resume, bytes]:
+    """Load resume row and fetch raw bytes from storage_path (Cloudinary URL)."""
+    resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
+    if not resume or not resume.storage_path:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Resume not created yet")
+
+    try:
+        with httpx.Client(timeout=30.0, follow_redirects=True) as client:
+            response = client.get(resume.storage_path)
+            response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not fetch resume file from storage",
+        ) from exc
+
+    return resume, response.content
+
+
+def get_resume_file_headers(resume: Resume) -> dict[str, str]:
+    media_type = resume.content_type or "application/pdf"
+    path_tag = hashlib.sha256(resume.storage_path.encode()).hexdigest()[:16]
+    etag = f'W/"resume-{resume.id}-{path_tag}"'
+    return {
+        "Content-Type": media_type,
+        "Content-Disposition": _inline_content_disposition(resume.original_filename),
+        "Cache-Control": "private, max-age=3600",
+        "ETag": etag,
+    }
 
 
 def create_resume(user_id: int, file: UploadFile, db: Session):

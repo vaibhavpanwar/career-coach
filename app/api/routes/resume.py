@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 from starlette.status import HTTP_202_ACCEPTED
 
@@ -17,6 +17,8 @@ from app.services.resume import (
     create_resume as create_resume_service,
     get_cached_intelligence,
     get_resume as get_resume_service,
+    get_resume_file as get_resume_file_service,
+    get_resume_file_headers,
     require_resume_for_analyze,
     update_resume as update_resume_service,
 )
@@ -29,6 +31,13 @@ def get_resume(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ) -> ResumeResponse:
     return get_resume_service(user_id=user.id, db=db)
+
+
+@router.get("/file")
+def get_resume_file(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Stream the uploaded resume PDF for inline browser preview (iframe)."""
+    resume, data = get_resume_file_service(user_id=user.id, db=db)
+    return Response(content=data, headers=get_resume_file_headers(resume))
 
 
 @router.post("")
