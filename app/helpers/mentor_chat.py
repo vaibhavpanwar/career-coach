@@ -23,6 +23,7 @@ from app.services.llm_ledger import record_llm_call
 EMPTY_REPLY = "I looked up your data but returned an empty answer. Please try again."
 TOOL_LIMIT_REPLY = "Tool-call limit reached. Try a more specific question."
 DEFAULT_MAX_ROUNDS = 5
+STREAM_OPTIONS = {"include_usage": True}
 
 
 @dataclass
@@ -49,18 +50,20 @@ class TurnMetrics:
         self.latency_ms += latency_ms
         if prompt_tokens is not None:
             self.last_prompt_tokens = prompt_tokens
-        if prompt_tokens is None or completion_tokens is None:
+        if prompt_tokens is None and completion_tokens is None:
             return
-        self.saw_usage = True
-        self.prompt_tokens += prompt_tokens
-        self.completion_tokens += completion_tokens
-        piece = estimate_cost(model, prompt_tokens, completion_tokens)
-        if piece is not None:
-            self.cost_usd += piece
+        if prompt_tokens is not None and completion_tokens is not None:
+            self.saw_usage = True
+            self.prompt_tokens += prompt_tokens
+            self.completion_tokens += completion_tokens
+            piece = estimate_cost(model, prompt_tokens, completion_tokens)
+            if piece is not None:
+                self.cost_usd += piece
 
     def as_observability(self, *, model: str, finish_reason: str) -> dict[str, Any]:
-        limit = get_context_limit(model)
+        # Context meter only when the provider returned usage (stream final chunk).
         ctx = self.last_prompt_tokens
+        limit = get_context_limit(model) if ctx is not None else None
         return {
             "model": model,
             "prompt_version": MENTOR_CHAT.version,
@@ -352,10 +355,12 @@ def chat_stream(
                     tools=TOOL_DEFINITIONS,
                     tool_choice="auto",
                     stream=True,
+                    stream_options=STREAM_OPTIONS,
                 )
                 for chunk in stream:
-                    if getattr(chunk, "usage", None):
-                        usage = chunk.usage
+                    chunk_usage = getattr(chunk, "usage", None)
+                    if chunk_usage is not None:
+                        usage = chunk_usage
                     if not chunk.choices:
                         continue
                     delta = chunk.choices[0].delta
