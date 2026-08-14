@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError
 from app.helpers.mentor_chat import EMPTY_REPLY, chat, chat_stream
-from app.helpers.mentor_context import list_context_options, resolve_context_refs
+from app.helpers.mentor_context import (
+    MAX_OPTIONS_PER_TYPE,
+    list_context_options,
+    resolve_context_refs,
+)
 from app.helpers.mentor_history import (
     HistoryWindow,
     build_history_window,
@@ -351,7 +355,7 @@ def get_context_options(
     type: ContextRefType | None = None,
     trigger: str | None = None,
     q: str | None = None,
-    limit: int = 30,
+    limit: int = MAX_OPTIONS_PER_TYPE,
 ) -> ContextOptionsResponse:
     return list_context_options(
         user_id,

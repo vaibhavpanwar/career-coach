@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.errors import AppError
 from app.helpers.resume_skills import extract_career_skill_evidence
 from app.helpers.skill_resolve import resolve_alias
 from app.models import GithubConnection, GithubRepo, Resume, Skill
@@ -36,7 +37,19 @@ def _verdict(
     return "unproven"
 
 
+def assert_resume_intelligence_for_rebuild(user_id: int, db: Session) -> None:
+    resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
+    if not resume or not resume.intelligence:
+        raise AppError(
+            "Resume intelligence not ready. Upload a resume and run analyze first.",
+            code="RESUME_INTELLIGENCE_NOT_READY",
+            status_code=status.HTTP_409_CONFLICT,
+            details={"hint": "POST /resume/analyze"},
+        )
+
+
 def rebuild_proof_profile(user_id: int, db: Session) -> dict:
+    assert_resume_intelligence_for_rebuild(user_id, db)
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
     claimed_ids: set[int] = set()
     if resume and resume.intelligence:

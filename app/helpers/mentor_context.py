@@ -24,7 +24,7 @@ from app.schemas.mentor import (
 
 MAX_CONTEXT_CHARS = 8000
 TRUNCATION_MARKER = "\n...[truncated]"
-MAX_OPTIONS_PER_TYPE = 30
+MAX_OPTIONS_PER_TYPE = 50
 
 # @-mention aliases → ContextRefType (UI types after @)
 TRIGGER_ALIASES: dict[str, ContextRefType] = {

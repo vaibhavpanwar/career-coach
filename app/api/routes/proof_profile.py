@@ -8,6 +8,7 @@ from app.helpers.queue import enqueue_proof_profile_rebuild
 from app.schemas.background_job import BackgroundJobResponse
 from app.services.background_job import KIND_PROOF_PROFILE_REBUILD, start_job
 from app.services.proof_profile import (
+    assert_resume_intelligence_for_rebuild,
     get_proof_profile_summary as get_proof_profile_summary_service,
     get_proof_profile as get_proof_profile_service,
     get_proof_skill as get_proof_skill_service,
@@ -32,6 +33,7 @@ def get_proof_profile_summary(
 def rebuild_proof_profile(
     user=Depends(get_current_user), db: Session = Depends(get_db)
 ):
+    assert_resume_intelligence_for_rebuild(user_id=user.id, db=db)
     job = start_job(
         db,
         user_id=user.id,

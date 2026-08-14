@@ -16,6 +16,7 @@ from app.schemas.mentor import (
     MentorChatRequest,
     MessageResponse,
 )
+from app.helpers.mentor_context import MAX_OPTIONS_PER_TYPE
 from app.services.mentor import (
     create_conversation as create_conversation_service,
     get_context_options as get_context_options_service,
@@ -46,7 +47,7 @@ def context_options(
         default=None,
         description="Search within options (repo name, job title, …)",
     ),
-    limit: int = Query(default=30, ge=1, le=30),
+    limit: int = Query(default=MAX_OPTIONS_PER_TYPE, ge=1, le=MAX_OPTIONS_PER_TYPE),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ContextOptionsResponse:
