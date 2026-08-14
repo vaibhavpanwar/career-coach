@@ -38,7 +38,9 @@ def get_context_limit(model: str) -> int:
     return MODEL_CONTEXT_LIMITS.get(model, DEFAULT_CONTEXT_LIMIT)
 
 
-def context_remaining(context_tokens: int | None, context_limit: int | None) -> int | None:
+def context_remaining(
+    context_tokens: int | None, context_limit: int | None
+) -> int | None:
     if context_tokens is None or context_limit is None:
         return None
     return max(0, context_limit - context_tokens)

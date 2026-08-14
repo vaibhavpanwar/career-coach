@@ -112,9 +112,7 @@ def update_resume(
     return _to_response(resume)
 
 
-def get_cached_intelligence(
-    user_id: int, db: Session
-) -> ResumeIntelligence | None:
+def get_cached_intelligence(user_id: int, db: Session) -> ResumeIntelligence | None:
     resume = db.scalar(select(Resume).where(Resume.user_id == user_id))
     if not resume or not resume.intelligence:
         return None

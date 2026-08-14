@@ -34,9 +34,7 @@ def create_job(db: Session, *, user_id: int, kind: str) -> BackgroundJob:
     return job
 
 
-def find_active_job(
-    db: Session, *, user_id: int, kind: str
-) -> BackgroundJob | None:
+def find_active_job(db: Session, *, user_id: int, kind: str) -> BackgroundJob | None:
     return db.scalar(
         select(BackgroundJob)
         .where(
@@ -122,9 +120,7 @@ def set_progress(
     return job
 
 
-def update_job_progress(
-    job_id: int, *, current: int, total: int | None = None
-) -> None:
+def update_job_progress(job_id: int, *, current: int, total: int | None = None) -> None:
     """Own short session — safe to call mid-sync without committing sync work."""
     db = SessionLocal()
     try:

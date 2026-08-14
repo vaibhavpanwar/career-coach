@@ -228,12 +228,8 @@ def send_message_stream(
 
     def events() -> Iterator[tuple[str, dict]]:
         try:
-            resolved = resolve_context_refs(
-                context_refs or [], user_id=user_id, db=db
-            )
-            window = _window_for(
-                conv, user_id=user_id, db=db, commit_summary=True
-            )
+            resolved = resolve_context_refs(context_refs or [], user_id=user_id, db=db)
+            window = _window_for(conv, user_id=user_id, db=db, commit_summary=True)
 
             user_msg = MentorMessage(
                 conversation_id=conv.id,

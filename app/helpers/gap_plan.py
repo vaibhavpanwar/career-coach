@@ -26,9 +26,7 @@ def generate_gap_plan(
         {"role": "system", "content": GAP_PLAN.system},
         {
             "role": "user",
-            "content": gap_plan_user(
-                memory, job_payload, missing_skills, closest_work
-            ),
+            "content": gap_plan_user(memory, job_payload, missing_skills, closest_work),
         },
     ]
     return extract_structured(

@@ -10,7 +10,6 @@ from app.models.career_memory import CareerMemory
 from app.models.github_connection import GithubConnection
 from app.models.github_repo import GithubRepo
 from app.models.user_job import PIPELINE_STATUSES
-from app.prompts.prompts import JOB_MATCH
 from app.schemas.career_memory import CareerMemoryResponse
 from app.schemas.profile import ProfileResponse
 from app.schemas.resume_ai import ResumeIntelligence
