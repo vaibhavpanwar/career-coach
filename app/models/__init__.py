@@ -1,3 +1,4 @@
+from app.models.admin_user import AdminUser
 from app.models.background_job import BackgroundJob
 from app.models.job_artifacts import JobArtifact
 from app.models.llm_call import LLMCall, LLMCallPayload
@@ -14,6 +15,7 @@ from app.models.mentor import MentorConversation, MentorMessage
 from app.models.user_skill import RepoSkill, UserSkill
 
 __all__ = [
+    "AdminUser",
     "User",
     "Profile",
     "Resume",

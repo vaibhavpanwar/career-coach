@@ -5,11 +5,13 @@ import jwt
 from app.core.config import settings
 
 
-def create_access_token(subject: str) -> str:
+def create_access_token(subject: str, *, scope: str | None = None) -> str:
     expire = datetime.now(UTC) + timedelta(
         minutes=settings.jwt_access_token_expire_minutes
     )
-    payload = {"sub": subject, "exp": expire}
+    payload: dict[str, str | int] = {"sub": subject, "exp": expire}
+    if scope is not None:
+        payload["scope"] = scope
     return jwt.encode(
         payload,
         settings.jwt_secret_key,
