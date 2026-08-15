@@ -74,12 +74,24 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def _validation_error(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        fields = jsonable_encoder(exc.errors())
+        message = "Request validation failed"
+        for err in exc.errors():
+            if err.get("type") in {"string_too_long", "value_error"}:
+                loc = err.get("loc", ())
+                if loc and loc[-1] in {"target_role", "current_role", "full_name"}:
+                    msg = err.get("msg", "")
+                    if msg.startswith("Value error, "):
+                        msg = msg.removeprefix("Value error, ")
+                    message = msg
+                    break
+
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=error_body(
                 "VALIDATION_ERROR",
-                "Request validation failed",
-                {"fields": jsonable_encoder(exc.errors())},
+                message,
+                {"fields": fields},
             ),
         )
 
