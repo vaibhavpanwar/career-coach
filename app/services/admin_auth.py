@@ -21,6 +21,4 @@ def login(data: AdminAuthRequest, db: Session) -> TokenResponse:
     ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    return TokenResponse(
-        access_token=create_access_token(str(admin.id), scope="admin")
-    )
+    return TokenResponse(access_token=create_access_token(str(admin.id), scope="admin"))

@@ -131,8 +131,7 @@ def get_overview(db: Session) -> AdminOverviewResponse:
     user_jobs_saved = db.scalar(select(func.count()).select_from(UserJob)) or 0
 
     bg_rows = db.execute(
-        select(BackgroundJob.status, func.count())
-        .group_by(BackgroundJob.status)
+        select(BackgroundJob.status, func.count()).group_by(BackgroundJob.status)
     ).all()
     background_jobs = {status.value: count for status, count in bg_rows}
     for status in BGJobStatus:
@@ -206,14 +205,11 @@ def _user_activity_subqueries():
         .group_by(MentorConversation.user_id)
         .subquery()
     )
-    resume_activity = (
-        select(
-            Resume.user_id.label("user_id"),
-            Resume.created_at.label("resume_created_at"),
-            Resume.intelligence.isnot(None).label("resume_analyzed"),
-        )
-        .subquery()
-    )
+    resume_activity = select(
+        Resume.user_id.label("user_id"),
+        Resume.created_at.label("resume_created_at"),
+        Resume.intelligence.isnot(None).label("resume_analyzed"),
+    ).subquery()
     return (
         mentor_conv,
         mentor_msg,
@@ -438,7 +434,9 @@ def _resolve_date_range(
     resolved_to = to_date or today
     resolved_from = from_date or (resolved_to - timedelta(days=30))
     start = datetime.combine(resolved_from, datetime.min.time(), tzinfo=UTC)
-    end = datetime.combine(resolved_to + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
+    end = datetime.combine(
+        resolved_to + timedelta(days=1), datetime.min.time(), tzinfo=UTC
+    )
     return start, end, resolved_from, resolved_to
 
 
@@ -961,7 +959,9 @@ def get_user_jobs(
     if evaluated_only:
         base = base.where(UserJob.evaluated_at.isnot(None))
 
-    count_stmt = select(func.count()).select_from(UserJob).where(UserJob.user_id == user_id)
+    count_stmt = (
+        select(func.count()).select_from(UserJob).where(UserJob.user_id == user_id)
+    )
     if evaluated_only:
         count_stmt = count_stmt.where(UserJob.evaluated_at.isnot(None))
     total = db.scalar(count_stmt) or 0
