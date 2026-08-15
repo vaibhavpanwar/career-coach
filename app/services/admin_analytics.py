@@ -133,9 +133,9 @@ def get_overview(db: Session) -> AdminOverviewResponse:
     bg_rows = db.execute(
         select(BackgroundJob.status, func.count()).group_by(BackgroundJob.status)
     ).all()
-    background_jobs = {status.value: count for status, count in bg_rows}
-    for status in BGJobStatus:
-        background_jobs.setdefault(status.value, 0)
+    background_jobs = {job_status.value: count for job_status, count in bg_rows}
+    for job_status in BGJobStatus:
+        background_jobs.setdefault(job_status.value, 0)
 
     github_connected_users = (
         db.scalar(select(func.count()).select_from(GithubConnection)) or 0
@@ -404,9 +404,9 @@ def get_user_detail(db: Session, user_id: int) -> AdminUserDetailResponse:
         .where(BackgroundJob.user_id == user_id)
         .group_by(BackgroundJob.status)
     ).all()
-    by_status = {status.value: count for status, count in bg_rows}
-    for status in BGJobStatus:
-        by_status.setdefault(status.value, 0)
+    by_status = {job_status.value: count for job_status, count in bg_rows}
+    for job_status in BGJobStatus:
+        by_status.setdefault(job_status.value, 0)
     bg_total = sum(by_status.values())
 
     return AdminUserDetailResponse(
