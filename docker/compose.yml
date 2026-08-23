@@ -64,8 +64,10 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - default
-      - proxy
+      default:
+      proxy:
+        aliases:
+          - career-coach-api
 
   worker:
     image: career-coach:local
