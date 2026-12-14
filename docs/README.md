@@ -23,3 +23,5 @@ Start here for day-to-day work and the live product. Older planning notes, roadm
 |---|---|
 | API (prod) | https://career-coach-api.vaibhavpanwar.com/docs |
 | Frontend | Vercel deployment (see project settings) |
+
+
